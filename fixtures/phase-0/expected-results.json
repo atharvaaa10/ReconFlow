@@ -1,0 +1,133 @@
+{
+  "scenario": "commerce-november-2026",
+  "currency": "INR",
+  "timezone": "Asia/Kolkata",
+  "windowStart": "2026-11-01T00:00:00+05:30",
+  "windowEndExclusive": "2026-11-16T00:00:00+05:30",
+  "bankCoverageThrough": "2026-11-15",
+  "payouts": [
+    {
+      "batchId": "BAT-100",
+      "status": "matched",
+      "expectedMinor": 83000,
+      "observedMinor": 83000,
+      "differenceMinor": 0
+    },
+    {
+      "batchId": "BAT-200",
+      "status": "amount_mismatch",
+      "expectedMinor": 171000,
+      "observedMinor": 170500,
+      "differenceMinor": -500
+    },
+    {
+      "batchId": "BAT-300",
+      "status": "matched",
+      "expectedMinor": 49000,
+      "observedMinor": 49000,
+      "differenceMinor": 0
+    },
+    {
+      "batchId": "BAT-400",
+      "status": "pending",
+      "expectedMinor": 73500,
+      "observedMinor": null,
+      "differenceMinor": null
+    },
+    {
+      "batchId": "BAT-500",
+      "status": "missing_deposit",
+      "expectedMinor": 39200,
+      "observedMinor": null,
+      "differenceMinor": null
+    },
+    {
+      "batchId": "BAT-600",
+      "status": "matched",
+      "expectedMinor": 84000,
+      "observedMinor": 84000,
+      "differenceMinor": 0
+    },
+    {
+      "batchId": "BAT-700",
+      "status": "matched",
+      "expectedMinor": 29400,
+      "observedMinor": 29400,
+      "differenceMinor": 0
+    },
+    {
+      "batchId": "BAT-800",
+      "status": "matched",
+      "expectedMinor": 17600,
+      "observedMinor": 17600,
+      "differenceMinor": 0
+    }
+  ],
+  "refunds": [
+    {
+      "recordId": "RET-101",
+      "status": "matched",
+      "entryIds": [
+        "SET-101"
+      ],
+      "expectedMinor": 10000,
+      "observedMinor": 10000
+    },
+    {
+      "recordId": "RET-102",
+      "status": "matched",
+      "entryIds": [
+        "SET-102"
+      ],
+      "expectedMinor": 5000,
+      "observedMinor": 5000
+    },
+    {
+      "recordId": "RET-201",
+      "status": "amount_mismatch",
+      "entryIds": [
+        "SET-201"
+      ],
+      "expectedMinor": 24000,
+      "observedMinor": 25000
+    },
+    {
+      "recordId": "RET-601",
+      "status": "ambiguous",
+      "candidateEntryIds": [
+        "SET-601",
+        "SET-602"
+      ],
+      "expectedMinor": 7000,
+      "observedMinor": null
+    },
+    {
+      "recordId": "RET-701",
+      "status": "missing_refund",
+      "entryIds": [],
+      "expectedMinor": 3000,
+      "observedMinor": null
+    },
+    {
+      "recordId": null,
+      "status": "extra_refund",
+      "entryIds": [
+        "SET-801"
+      ],
+      "expectedMinor": null,
+      "observedMinor": 2000
+    }
+  ],
+  "importFindings": [
+    {
+      "type": "duplicate_entry",
+      "source": "settlements.csv",
+      "entryId": "PAY-300",
+      "sourceLines": [
+        9,
+        10
+      ],
+      "retainedLine": 9
+    }
+  ]
+}
