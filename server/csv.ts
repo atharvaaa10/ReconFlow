@@ -1,6 +1,6 @@
 import { parse } from "csv-parse/sync";
 import { z } from "zod";
-import { limits, sourceFields } from "../shared/imports.ts";
+import { inventoryTypes, limits, sourceFields } from "../shared/imports.ts";
 import type { MappingInput, SourceType, Validation } from "../shared/imports.ts";
 
 export class InputError extends Error {
@@ -80,7 +80,8 @@ function minorUnits(value: string, format: MappingInput["settings"]["amountForma
 
 const timestamp = z.iso.datetime({ offset: true });
 const calendarDate = z.iso.date();
-const types: Partial<Record<string, string[]>> = {
+const types: Partial<Record<string, readonly string[]>> = {
+  inventory_type: inventoryTypes,
   record_type: ["order", "refund"],
   entry_type: ["capture", "fee", "refund", "adjustment_credit", "adjustment_debit"],
 };
@@ -117,7 +118,10 @@ export function validateCsv(source: SourceType, csv: ParsedCsv, mapping: Mapping
       } else if (field.key.endsWith("_at")) {
         if (!timestamp.safeParse(value).success) error(field.key, "Use an ISO timestamp with a UTC offset.");
         else fields[field.key] = new Date(value).toISOString();
-      } else if (field.key === "expected_deposit_date") {
+      } else if (field.key === "quantity") {
+        if (!/^\d{1,9}$/.test(value)) error(field.key, "Enter a whole number from 0 to 999999999.");
+        else fields.quantity = Number(value);
+      } else if (field.key === "expected_deposit_date" || field.key === "stock_date") {
         if (!calendarDate.safeParse(value).success) error(field.key, "Use a valid date in YYYY-MM-DD format.");
         fields[field.key] = value;
       } else {

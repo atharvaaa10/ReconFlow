@@ -10,6 +10,7 @@ const runSchema = new Schema({
   currency: { type: String, required: true },
   from: { type: String, required: true },
   through: { type: String, required: true },
+  location: String,
   timeZone: { type: String, required: true },
   bankCoverageThrough: String,
   algorithmVersion: { type: String, required: true },

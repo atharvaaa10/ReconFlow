@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { sourceFields, sourceTypes } from "../shared/imports.ts";
+import { sourceFields, commerceSourceTypes as sourceTypes } from "../shared/imports.ts";
 import type { MappingInput, SourceType } from "../shared/imports.ts";
 import { parseCsv, validateCsv } from "../server/csv.ts";
 

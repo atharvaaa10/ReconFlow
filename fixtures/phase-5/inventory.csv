@@ -1,0 +1,17 @@
+record_id,inventory_type,sku,location,stock_date,quantity
+A-OPEN,opening,SKU-A,WH-01,2026-11-01,100
+A-IN,receipt,SKU-A,WH-01,2026-11-02,20
+A-OUT,fulfillment,SKU-A,WH-01,2026-11-03,15
+A-RET,return,SKU-A,WH-01,2026-11-04,2
+A-ADJ,adjustment_out,SKU-A,WH-01,2026-11-05,1
+A-CLOSE,closing,SKU-A,WH-01,2026-11-15,106
+A-COVER,movement_count,SKU-A,WH-01,2026-11-15,4
+B-OPEN,opening,SKU-B,WH-01,2026-11-01,20
+B-SHIP,fulfillment,SKU-B,WH-01,2026-11-06,4
+B-ADJ,adjustment_in,SKU-B,WH-01,2026-11-09,2
+B-CLOSE,closing,SKU-B,WH-01,2026-11-15,16
+B-COVER,movement_count,SKU-B,WH-01,2026-11-15,2
+C-OPEN,opening,SKU-C,WH-01,2026-11-01,9
+C-CLOSE,closing,SKU-C,WH-01,2026-11-15,5
+C-COVER,movement_count,SKU-C,WH-01,2026-11-15,1
+A-SECOND,opening,SKU-A,WH-02,2026-11-01,300

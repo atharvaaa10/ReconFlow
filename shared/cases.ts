@@ -4,7 +4,7 @@ import type { Finding, Workflow } from "./runs.ts";
 export const caseStates = ["open", "investigating", "resolved"] as const;
 export const exceptionTypes = [
   "amount_mismatch", "missing_deposit", "unmatched_deposit", "missing_refund", "extra_refund", "candidate",
-  "ambiguous", "insufficient_evidence", "missing_capture", "missing_order", "duplicate_entry", "conflicting_entry",
+  "ambiguous", "insufficient_evidence", "missing_capture", "missing_order", "duplicate_entry", "conflicting_entry", "quantity_mismatch",
 ] as const satisfies readonly Finding["status"][];
 export type CaseState = (typeof caseStates)[number];
 export type MemberChoice = { id: string; email: string; role: "admin" | "reviewer" };

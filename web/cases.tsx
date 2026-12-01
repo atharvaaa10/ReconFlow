@@ -4,15 +4,13 @@ import { caseStates, exceptionTypes } from "../shared/cases.ts";
 import type { CaseAction, CaseDetail, CasePage, CaseState, Explanation, MemberChoice } from "../shared/cases.ts";
 import { findingGroups, findingLabels, workflowLabels, workflows } from "../shared/runs.ts";
 import { api, json, message } from "./api.ts";
-import { FindingBadge, PageButtons, statusLabels } from "./run-results.tsx";
+import { FindingBadge, findingValue, PageButtons, statusLabels } from "./run-results.tsx";
 
 const stateLabel: Record<CaseState, string> = { open: "Open", investigating: "Investigating", resolved: "Resolved" };
 const labelDate = (time: string) => new Date(time).toLocaleString();
-function money(amount: number | null, currency: string) {
-  return amount === null ? "Unknown" : new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount / 100);
-}
 function totalMoney(amount: string, currency: string) {
   const minor = BigInt(amount);
+  if (currency === "UNITS") return `${minor.toLocaleString()} units`;
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
   return formatter.formatToParts(minor / 100n).map((part) => part.type === "fraction"
     ? new Intl.NumberFormat(undefined, { useGrouping: false, minimumIntegerDigits: 2 }).format(minor % 100n)
@@ -73,9 +71,9 @@ function CaseReview({ base, id, members, onChange, close }: {
       <p className="case-tags"><FindingBadge status={finding.status} /> <span className="status">{stateLabel[item.status]}</span></p>
       <p>{finding.detail}</p>
       <dl className="case-amounts">
-        <div><dt>Expected</dt><dd>{money(finding.expectedMinor, item.currency)}</dd></div>
-        <div><dt>Observed</dt><dd>{money(finding.observedMinor, item.currency)}</dd></div>
-        <div><dt>Difference</dt><dd>{money(finding.differenceMinor, item.currency)}</dd></div>
+        <div><dt>Expected</dt><dd>{findingValue(finding, "expected", item.currency)}</dd></div>
+        <div><dt>Observed</dt><dd>{findingValue(finding, "observed", item.currency)}</dd></div>
+        <div><dt>Difference</dt><dd>{findingValue(finding, "difference", item.currency)}</dd></div>
       </dl>
       <div className="review-controls">
         <form className="inline-form" onSubmit={(event) => {
@@ -208,7 +206,7 @@ export function Cases({ base, runId, clearRun }: { base: string; runId?: string;
       </div>
       {listing && !!listing.totals.length && <div className="case-totals">
         <h3>Unresolved impact</h3>
-        <p className="muted">Known absolute differences by type and currency. Related findings can overlap.</p>
+        <p className="muted">Known absolute differences by type and currency or units. Related findings can overlap.</p>
         <ul>{listing.totals.map((total) => <li key={`${total.group}-${total.currency}`}>
           {findingLabels[total.group]} · {total.unresolved} unresolved · {total.withKnownDifference
             ? totalMoney(total.knownDifferenceMinor, total.currency) + ` across ${total.withKnownDifference} with known differences`
@@ -223,7 +221,7 @@ export function Cases({ base, runId, clearRun }: { base: string; runId?: string;
             <td><a aria-current={selected === item.id ? "true" : undefined} href="#case-detail" onClick={() => setSelected(item.id)}>{item.finding.reference}</a></td>
             <td><FindingBadge status={item.finding.status} /></td><td>{stateLabel[item.status]}</td>
             <td>{item.assigneeId ? members.find((member) => member.id === item.assigneeId)?.email ?? "Former member" : "Unassigned"}</td>
-            <td>{money(item.finding.differenceMinor, item.currency)}</td>
+            <td>{findingValue(item.finding, "difference", item.currency)}</td>
           </tr>)}</tbody>
         </table></div>
         <PageButtons page={listing.page} pages={listing.pages} change={(value) => { setListing(undefined); setPage(value); }} />

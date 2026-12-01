@@ -39,6 +39,7 @@ const uploadSchema = new Schema({
   filename: { type: String, required: true },
   content: { type: Buffer, required: true },
   checksum: { type: String, required: true },
+  scheduledKey: String,
   rowCount: { type: Number, required: true },
   status: { type: String, enum: ["draft", "finalized"], required: true },
   normalized: Schema.Types.Mixed,
@@ -46,6 +47,7 @@ const uploadSchema = new Schema({
   validation: Schema.Types.Mixed,
 }, { timestamps: true });
 uploadSchema.index({ workspaceId: 1, createdAt: -1 });
+uploadSchema.index({ workspaceId: 1, scheduledKey: 1 }, { unique: true, partialFilterExpression: { scheduledKey: { $type: "string" } } });
 const mappingSchema = new Schema({
   workspaceId: { type: id, required: true },
   source: { type: String, required: true },
@@ -62,4 +64,13 @@ export const Session = mongoose.model("Session", sessionSchema);
 export const Enrollment = mongoose.model("Enrollment", enrollmentSchema);
 export const Upload = mongoose.model("Upload", uploadSchema);
 export const Mapping = mongoose.model("Mapping", mappingSchema);
-export const models = [User, Workspace, Session, Upload, Mapping, Enrollment];
+const scheduleSchema = new Schema({
+  workspaceId: { type: id, required: true, unique: true },
+  status: { type: String, enum: ["imported", "unchanged", "failed"], required: true },
+  checkedAt: { type: Date, required: true },
+  lastSuccessAt: Date,
+  uploadId: id,
+  message: String,
+});
+export const Schedule = mongoose.model("Schedule", scheduleSchema);
+export const models = [User, Workspace, Session, Upload, Mapping, Enrollment, Schedule];

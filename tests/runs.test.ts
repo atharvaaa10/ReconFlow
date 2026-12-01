@@ -12,7 +12,7 @@ import { parseCsv, validateCsv } from "../server/csv.ts";
 import { models, Upload } from "../server/models.ts";
 import { Run, RunFinding, runModels } from "../server/run-models.ts";
 import { maxAttempts, processNextRun } from "../server/run-worker.ts";
-import { sourceFields, sourceTypes } from "../shared/imports.ts";
+import { sourceFields, commerceSourceTypes as sourceTypes } from "../shared/imports.ts";
 import type { MappingInput } from "../shared/imports.ts";
 import type { RunInput } from "../shared/runs.ts";
 

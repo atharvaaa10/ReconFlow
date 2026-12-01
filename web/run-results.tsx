@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { sourceLabels } from "../shared/imports.ts";
 import { findingGroups, findingLabels, workflowLabels } from "../shared/runs.ts";
-import type { FindingGroup, FindingPage, FindingStatus, RunDetail, RunSummary } from "../shared/runs.ts";
+import type { Finding, FindingGroup, FindingPage, FindingStatus, RunDetail, RunSummary } from "../shared/runs.ts";
 import { api, message } from "./api.ts";
 
 export const statusLabels: Record<FindingStatus, string> = {
   matched: "Matched", amount_mismatch: "Amount mismatch", pending: "Pending deposit",
   missing_deposit: "Overdue deposit", unmatched_deposit: "Unmatched deposit",
   missing_refund: "Missing refund", extra_refund: "Extra refund", candidate: "Candidate match",
-  ambiguous: "Ambiguous", insufficient_evidence: "Insufficient evidence",
+  quantity_mismatch: "Quantity mismatch", ambiguous: "Ambiguous", insufficient_evidence: "Insufficient evidence",
   missing_capture: "Missing capture", missing_order: "Missing order",
   duplicate_entry: "Duplicate entry", conflicting_entry: "Conflicting entry",
 };
@@ -30,8 +30,17 @@ export function PageButtons({ page, pages, change }: { page: number; pages: numb
   </div>;
 }
 
+export function findingValue(finding: Pick<Finding, "units" | "expectedMinor" | "observedMinor" | "differenceMinor">, metric: "expected" | "observed" | "difference", currency: string) {
+  if (finding.units) {
+    const units = finding.units[metric];
+    return units === null ? "Unknown" : `${units.toLocaleString()} units`;
+  }
+  const value = finding[`${metric}Minor`];
+  return value === null ? "Unknown" : new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value / 100);
+}
+
 function Findings({ base, run }: { base: string; run: RunDetail }) {
-  const [group, setGroup] = useState<FindingGroup>(run.workflow === "refunds" ? "refunds" : "payouts");
+  const [group, setGroup] = useState<FindingGroup>(run.workflow === "inventory" ? "inventory" : run.workflow === "refunds" ? "refunds" : "payouts");
   const [page, setPage] = useState(1);
   const [results, setResults] = useState<FindingPage>();
   const [error, setError] = useState("");
@@ -48,21 +57,19 @@ function Findings({ base, run }: { base: string; run: RunDetail }) {
     setResults(undefined); setError(""); setGroup(item); setPage(next);
   }
 
-  const groups = findingGroups.filter((item) => item === "quality" || run.workflow === "both"
-    || (run.workflow === "payouts" ? item !== "refunds" : item === "refunds"));
-  const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency: run.currency });
-  const money = (value: number | null) => value === null ? "—" : formatter.format(value / 100);
+  const groups = findingGroups.filter((item) => item === "quality" || (run.workflow === "inventory" ? item === "inventory"
+    : item !== "inventory" && (run.workflow === "both" || (run.workflow === "payouts" ? item !== "refunds" : item === "refunds"))));
   const filenames = Object.fromEntries(run.snapshots.map((snapshot) => [snapshot.source, snapshot.filename]));
   return <div className="run-findings">
     <h3>Findings</h3>
     <div className="finding-filters" role="group" aria-label="Finding group">
       {groups.map((item) => <button className="secondary" type="button" key={item} aria-pressed={group === item} onClick={() => select(item, 1)}>
-        {findingLabels[item]} · {run.resultSummary?.[item].total ?? 0}
+        {findingLabels[item]} · {run.resultSummary?.[item]?.total ?? 0}
       </button>)}
     </div>
     {error && <p role="alert" className="error">{error}</p>}
     {results ? <>
-      <p className="muted hint">{run.resultSummary?.[group].matched ?? 0} matched · {run.resultSummary?.[group].needsAttention ?? 0} need attention</p>
+      <p className="muted hint">{run.resultSummary?.[group]?.matched ?? 0} matched · {run.resultSummary?.[group]?.needsAttention ?? 0} need attention</p>
       {results.items.length ? <div className="table-scroll"><table>
         <thead><tr><th scope="col">Reference</th><th scope="col">Status</th><th scope="col">Expected</th><th scope="col">Observed</th><th scope="col">Difference</th></tr></thead>
         <tbody>{results.items.map((item, index) => <tr key={`${group}-${page}-${index}`}>
@@ -72,7 +79,7 @@ function Findings({ base, run }: { base: string; run: RunDetail }) {
             {item.evidence.length > 30 && <p className="muted">Showing 30 of {item.evidence.length} source references.</p>}
           </details></td>
           <td><FindingBadge status={item.status} /></td>
-          <td>{money(item.expectedMinor)}</td><td>{money(item.observedMinor)}</td><td>{money(item.differenceMinor)}</td>
+          <td>{findingValue(item, "expected", run.currency)}</td><td>{findingValue(item, "observed", run.currency)}</td><td>{findingValue(item, "difference", run.currency)}</td>
         </tr>)}</tbody>
       </table></div> : <p className="muted">No findings in this group.</p>}
       <PageButtons page={results.page} pages={results.pages} change={(next) => select(group, next)} />
@@ -86,7 +93,7 @@ export function RunResults({ base, run, retry, disabled, review }: {
   const active = run.status === "queued" || run.status === "running";
   return <section className="card run-results">
     <div className="card-head"><div><p className="eyebrow">{workflowLabels[run.workflow]}</p><h2>Run details</h2></div><RunBadge status={run.status} /></div>
-    <p>{run.from} through {run.through} · {run.currency} · {run.timeZone}</p>
+    <p>{run.from} through {run.through} · {run.location ?? run.currency} · {run.timeZone}</p>
     {run.bankCoverageThrough && <p className="muted">Bank export covers through {run.bankCoverageThrough}.</p>}
     <details className="run-inputs"><summary>Input files and engine version</summary>
       <p>Reconciliation engine v{run.algorithmVersion}</p>

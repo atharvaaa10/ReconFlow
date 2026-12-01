@@ -101,9 +101,9 @@ export function createCaseRoutes(provider = ollamaProvider(process.env.OLLAMA_MO
       ReviewCase.aggregate([
         { $match: { $and: [cast, { status: { $ne: "resolved" } }] } },
         { $group: {
-          _id: { group: "$finding.group", currency: "$currency" }, unresolved: { $sum: 1 },
-          withKnownDifference: { $sum: { $cond: [{ $isNumber: "$finding.differenceMinor" }, 1, 0] } },
-          knownDifferenceMinor: { $sum: { $abs: { $toDecimal: { $toLong: { $ifNull: ["$finding.differenceMinor", 0] } } } } },
+          _id: { group: "$finding.group", currency: { $cond: [{ $eq: ["$workflow", "inventory"] }, "UNITS", "$currency"] } }, unresolved: { $sum: 1 },
+          withKnownDifference: { $sum: { $cond: [{ $isNumber: { $ifNull: ["$finding.units.difference", "$finding.differenceMinor"] } }, 1, 0] } },
+          knownDifferenceMinor: { $sum: { $abs: { $toDecimal: { $toLong: { $ifNull: [{ $ifNull: ["$finding.units.difference", "$finding.differenceMinor"] }, 0] } } } } },
         } },
         { $project: { _id: 0, group: "$_id.group", currency: "$_id.currency", unresolved: 1, withKnownDifference: 1,
           knownDifferenceMinor: { $toString: "$knownDifferenceMinor" } } },

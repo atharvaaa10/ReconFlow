@@ -11,7 +11,7 @@ const checkText = {
 } as const;
 type Check = keyof typeof checkText;
 type Context = { group: string; status: string; expectedKnown: boolean; observedKnown: boolean;
-  evidence: { id: number; source: string; type: string; amountMinor: number | null }[]; allowedChecks: Check[] };
+  evidence: { id: number; source: string; type: string; amountMinor: number | null; quantity?: number }[]; allowedChecks: Check[] };
 export type ExplanationProvider = (context: Context) => Promise<unknown>;
 
 function checksFor(caseInfo: CaseSummary): Check[] {
@@ -21,6 +21,7 @@ function checksFor(caseInfo: CaseSummary): Check[] {
     return ["duplicates", "references", "coverage"];
   }
   if (status === "missing_deposit" || status === "unmatched_deposit") return ["dates", "references", "coverage"];
+  if (group === "inventory") return ["coverage", "references"];
   if (status === "amount_mismatch") return ["arithmetic", "references", "coverage"];
   return group === "payouts" ? ["dates", "coverage", "references"] : ["references", "coverage", "arithmetic"];
 }
@@ -59,7 +60,8 @@ export async function explain(caseInfo: CaseSummary, rows: CaseEvidence[], provi
   const { finding, currency } = caseInfo;
   const money = new Intl.NumberFormat("en", { style: "currency", currency });
   const show = (amount: number | null) => amount === null ? "unknown" : money.format(amount / 100);
-  const amounts = finding.expectedMinor === null && finding.observedMinor === null ? ""
+  const amounts = finding.units ? ` Expected ${finding.units.expected ?? "unknown"} units. Observed ${finding.units.observed ?? "unknown"} units.`
+    : finding.expectedMinor === null && finding.observedMinor === null ? ""
     : ` Expected ${show(finding.expectedMinor)}. Observed ${show(finding.observedMinor)}.`
       + (finding.differenceMinor === null ? "" : ` Difference ${show(finding.differenceMinor)} (observed minus expected).`);
   const uncertainty = finding.status === "ambiguous" || finding.status === "conflicting_entry" || finding.status === "insufficient_evidence"
@@ -83,7 +85,8 @@ export async function explain(caseInfo: CaseSummary, rows: CaseEvidence[], provi
         const fields = row.fields!;
         const type = String(fields.entry_type ?? fields.record_type ?? "");
         return { id, source: row.source, type: knownTypes.has(type) ? type : "unknown",
-          amountMinor: typeof fields.amount_minor === "number" ? fields.amount_minor : null };
+          amountMinor: typeof fields.amount_minor === "number" ? fields.amount_minor : null,
+          ...(typeof fields.quantity === "number" ? { quantity: fields.quantity } : {}) };
       }),
     }));
     if (output.checks.some((id) => !allowedChecks.includes(id)) || output.citations.some((id) => id < 0 || id >= evidence.length)) {

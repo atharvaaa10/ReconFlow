@@ -1,6 +1,6 @@
 # Operations Reconciliation Platform
 
-**Status** · Phase 4 complete for the local portfolio release. The app imports records, runs reconciliation, and supports exception review, CSV export, and optional local AI assistance. See [local startup](ARCHITECTURE.md#run-locally).
+**Status** · Phase 5 adds inventory reconciliation and scheduled local imports to the free portfolio release. The app imports records, runs reconciliation, and supports exception review, CSV export, and optional local AI assistance. See [local startup](ARCHITECTURE.md#run-locally).
 
 ## Product
 
@@ -38,12 +38,12 @@ The portfolio release runs locally with Node.js and MongoDB. The synthetic demo,
 
 ## Expansion requirements
 
-- **R11 · Inventory reconciliation.** Compare expected stock movement against an inventory snapshot by SKU and location for one period. Account for opening quantity, receipts, fulfilled units, returns received, and recorded adjustments. Flag missing inputs separately from confirmed quantity differences.
-- **R12 · Recurring use.** Pilot a repeatable workflow with saved mappings and run history. Add one scheduled, read-only import from a local drop folder using synthetic CSVs. A live pilot is optional.
+- **R11 · Inventory reconciliation.** Compare expected closing stock against a closing count by SKU for one warehouse and period. Account for opening quantity, receipts, fulfilled units, returns received, and recorded adjustments. Flag missing inputs separately from confirmed quantity differences.
+- **R12 · Recurring use.** Pilot a repeatable workflow with saved mappings and run history. Add one scheduled, read-only import from a local drop folder using synthetic CSVs. The operator sees the last check, last successful check, and any validation error. A workspace admin can retry. A live pilot is optional.
 
 ## Release boundaries
 
-The first release targets one currency per run, two predefined workflows, and submitted exports. The app reads records and records review decisions. Payment initiation, refunds, accounting postings, cross-currency conversion, and a general-purpose rule builder are outside the first release scope.
+The first release targets one currency per commerce run, whole units for inventory, and submitted exports. The app reads records and records review decisions. Payment initiation, refunds, accounting postings, cross-currency conversion, and a general-purpose rule builder are outside the first release scope.
 
 When the selected period or source completeness prevents a conclusion, show the item as pending or insufficient evidence. For example, a settlement near the end of the period can still be awaiting a deposit.
 

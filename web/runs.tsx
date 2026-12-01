@@ -24,7 +24,9 @@ export function Runs({ base, review }: { base: string; review: (runId: string) =
   const [coverage, setCoverage] = useState("");
   const requestKey = useRef<{ payload: string; key: string } | null>(null);
   const submitting = useRef(false);
-  const requiresBank = workflow !== "refunds";
+  const inventory = workflow === "inventory";
+  const requiredSources: SourceType[] = inventory ? ["inventory"] : workflow === "refunds" ? ["orders", "settlements"] : ["orders", "settlements", "bank-deposits"];
+  const requiresBank = requiredSources.includes("bank-deposits");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,7 +69,9 @@ export function Runs({ base, review }: { base: string; review: (runId: string) =
     const values = new FormData(event.currentTarget);
     const value = (name: string) => String(values.get(name) ?? "");
     const input: RunInput = {
-      workflow, from, through, ordersId: value("orders"), settlementsId: value("settlements"),
+      workflow, from, through,
+      ...(inventory ? { inventoryId: value("inventory"), location: value("location").trim() }
+        : { ordersId: value("orders"), settlementsId: value("settlements") }),
       ...(requiresBank ? { bankId: value("bank-deposits"), bankCoverageThrough: coverage } : {}),
     };
     submitting.current = true;
@@ -109,7 +113,7 @@ export function Runs({ base, review }: { base: string; review: (runId: string) =
       {choices.map((item) => <option value={item.id} key={item.id}>{item.filename} · {new Date(item.createdAt).toLocaleString()}</option>)}
     </select></label>;
   }
-  const missingInputs = (requiresBank ? sourceTypes : ["orders", "settlements"]).some((source) => !uploads?.some((item) => item.source === source));
+  const missingInputs = requiredSources.some((source) => !uploads?.some((item) => item.source === source));
 
   return <>
     <header className="page-heading"><p className="eyebrow">Reconciliation</p><h1>Runs</h1><p>Compare finalized imports and reopen the results any time.</p></header>
@@ -121,7 +125,8 @@ export function Runs({ base, review }: { base: string; review: (runId: string) =
           {workflows.map((item) => <option key={item} value={item}>{workflowLabels[item]}</option>)}
         </select></label>
         <fieldset><legend>Finalized imports</legend><div className="field-grid three">
-          {uploadSelect("orders")}{uploadSelect("settlements")}{requiresBank && uploadSelect("bank-deposits")}
+          {requiredSources.map((source) => <div key={source}>{uploadSelect(source)}</div>)}
+          {inventory && <label>Warehouse<input name="location" required maxLength={120} placeholder="WH-01" /></label>}
         </div></fieldset>
         <fieldset><legend>Reporting dates</legend><div className="field-grid three">
           <label>Start date<input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></label>

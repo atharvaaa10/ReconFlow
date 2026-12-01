@@ -26,6 +26,13 @@ To try Phase 2, finalize all three sample CSVs, open **Runs**, select those file
 
 Run `npm run build` to check TypeScript and bundle the UI. Run `npm test` for the CSV contracts. For the HTTP integration check, set `TEST_MONGODB_URI` to a local test server where the test can create and drop its own randomly named database, then run `npm test`. The integration checks cover workspace isolation, idempotent run creation, and recovery from an expired worker lease.
 
+### Inventory and scheduled import
+
+1. In **Imports**, choose **Inventory records**, download the sample, and finalize it. The columns are `record_id,inventory_type,sku,location,stock_date,quantity`. Dates are local calendar dates and quantities are whole units.
+2. In **Runs**, choose **Inventory**, select the finalized file, enter warehouse `WH-01`, choose **Use sample dates**, and start reconciliation. The [inventory fixture](fixtures/phase-5/inventory.csv) yields SKU-A matched at 106, SKU-B short by 2 units, and SKU-C with insufficient movement evidence. Review the two cases and export the queue.
+3. To schedule imports, create a writable folder you control and copy the sample into it as `inventory.csv`. Look up your workspace ID under **Members**. Set `INVENTORY_DROP_DIR` to the absolute folder path, `INVENTORY_WORKSPACE_ID` to that ID, and optionally `INVENTORY_POLL_SECONDS` to an interval from 10 to 86,400 seconds (default 60). Restart the API and look for **Scheduled inventory import** on the Imports page.
+4. For later updates, prepare the complete CSV elsewhere in the drop folder and rename it to `inventory.csv` once the copy finishes. The scheduler reads that filename, finalizes a new upload when the bytes change, and saves check and success timestamps. An admin can select **Check now** after correcting a failed import. Scheduled imports prepare inputs. Runs are started separately from the Runs page.
+
 ### Review and explain a finding
 
 From a completed run, select **Review run exceptions**. The sample combined run produces seven cases. Open **BAT-200** to see the settled amount and bank credit, expand its source rows, request an explanation, and record a resolution note. The queue can filter by run, workflow, finding group or type, case status, and age. **Export CSV** downloads all cases in the current filter, up to 5,000.
@@ -72,6 +79,12 @@ The [Dockerfile](Dockerfile) builds the React bundle and ships the API, worker, 
 - Cases keep an assignee, a review status, and up to 200 activity entries. An assignment or status change updates the case and appends the event atomically. Resolution requires a note. An assignee must belong to the workspace.
 - Case detail resolves up to 30 normalized rows from the run's finalized uploads and checks the source checksum. CSV includes all source line references. The report counts unresolved cases and sums known absolute differences separately by finding group and currency. Related findings can overlap.
 - Explain requests read computed facts and a bounded evidence list. A local model can rank approved next checks and cite numbered evidence. The server validates the output and renders authoritative facts, uncertainty, and checked citations. Requests are on demand and the response is returned to the browser.
+
+## Phase 5 implementation
+
+- Inventory compares one warehouse over inclusive dates. For each SKU it requires one opening row dated at the start, one closing row and a `movement_count` declaration dated at the end. The declaration must match the number of distinct movement rows. Expected units are opening plus receipts, returns and positive adjustments minus fulfillments and negative adjustments. A missing or conflicting input yields insufficient evidence.
+- The worker stores inventory results in the existing run and case models under a separate engine version. It sends unit discrepancies to the exception queue and reports them separately from money. CSV has separate quantity columns.
+- `GET /scheduled-import` reports status inside the workspace. `POST /scheduled-import/retry` is admin-only. Scheduler configuration comes from the host environment. It reads a bounded fixed-name file and hashes it. A unique workspace and content key prevents repeated checks from duplicating an upload. Failure preserves the prior successful upload and timestamp.
 
 ## Data flow
 

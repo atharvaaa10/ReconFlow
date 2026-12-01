@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { sourceFields, sourceLabels, sourceTypes } from "../shared/imports.ts";
 import type { MappingInput, SavedMapping, SourceType, UploadDetail, UploadSummary, Validation } from "../shared/imports.ts";
 import { api, ApiError, json, message } from "./api.ts";
+import { ScheduledImport } from "./scheduled-import.tsx";
 
 const defaultSettings: MappingInput["settings"] = { currency: "INR", amountFormat: "decimal", timeZone: "Asia/Kolkata" };
 const initialMapping = (file: UploadDetail): MappingInput => file.finalizedMapping ?? ({
@@ -108,11 +109,11 @@ function ImportDetails({ base, file, onFinalized }: { base: string; file: Upload
       <fieldset disabled={!draft || busy}>
         <legend>Normalization</legend>
         <div className="field-grid three">
-          <label>Currency<select value={mapping.settings.currency} onChange={(e) => setMapping({ ...mapping, settings: { ...mapping.settings, currency: e.target.value as MappingInput["settings"]["currency"] } })}><option>INR</option><option>USD</option><option>EUR</option></select></label>
-          <label>Amount format<select value={mapping.settings.amountFormat} onChange={(e) => setMapping({ ...mapping, settings: { ...mapping.settings, amountFormat: e.target.value as MappingInput["settings"]["amountFormat"] } })}><option value="decimal">Decimal · 123.45</option><option value="minor">Minor units · 12345</option></select></label>
+          {file.source !== "inventory" && <label>Currency<select value={mapping.settings.currency} onChange={(e) => setMapping({ ...mapping, settings: { ...mapping.settings, currency: e.target.value as MappingInput["settings"]["currency"] } })}><option>INR</option><option>USD</option><option>EUR</option></select></label>}
+          {file.source !== "inventory" && <label>Amount format<select value={mapping.settings.amountFormat} onChange={(e) => setMapping({ ...mapping, settings: { ...mapping.settings, amountFormat: e.target.value as MappingInput["settings"]["amountFormat"] } })}><option value="decimal">Decimal · 123.45</option><option value="minor">Minor units · 12345</option></select></label>}
           <label>Reporting time zone<input required value={mapping.settings.timeZone} onChange={(e) => setMapping({ ...mapping, settings: { ...mapping.settings, timeZone: e.target.value } })} /></label>
         </div>
-        <p className="muted hint">Timestamp columns must include a UTC offset. The reporting time zone is saved with the import.</p>
+        <p className="muted hint">{file.source === "inventory" ? "Use local dates and whole-unit quantities." : "Timestamp columns must include a UTC offset. The reporting time zone is saved with the import."}</p>
       </fieldset>
       {draft && <div className="mapping-actions">
         <label>Mapping name<input placeholder="For example, store orders" maxLength={80} value={profile} onChange={(e) => setProfile(e.target.value)} /></label>
@@ -169,6 +170,7 @@ export function Imports({ base }: { base: string }) {
 
   return <>
     <header className="page-heading"><p className="eyebrow">Data workspace</p><h1>Imports</h1><p>Upload commerce records, map the columns, and check that every row is ready for reconciliation.</p></header>
+    <ScheduledImport base={base} onRefresh={refresh} />
     <section className="card">
       <h2>New import</h2>
       <form onSubmit={upload} className="upload-form">

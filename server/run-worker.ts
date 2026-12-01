@@ -3,7 +3,7 @@ import type { RunSnapshot, Workflow } from "../shared/runs.ts";
 import { sha256 } from "./auth.ts";
 import { projectNextCompletedRun } from "./case-projection.ts";
 import { Upload } from "./models.ts";
-import { algorithmVersion, reconcile } from "./reconcile.ts";
+import { algorithmVersion, inventoryVersion, reconcile } from "./reconcile.ts";
 import type { Row } from "./reconcile.ts";
 import { Run, RunFinding } from "./run-models.ts";
 
@@ -39,7 +39,8 @@ export async function processNextRun() {
     const files = await Upload.find({ _id: { $in: snapshots.map((item) => item.id) }, workspaceId: run.workspaceId, status: "finalized" })
       .select("source checksum finalizedMapping normalized").lean();
     const selection = new Map(files.map((file) => [file._id.toString(), file]));
-    if (run.algorithmVersion !== algorithmVersion || snapshots.some((item) => {
+    const version = run.workflow === "inventory" ? inventoryVersion : algorithmVersion;
+    if (run.algorithmVersion !== version || snapshots.some((item) => {
       const file = selection.get(item.id);
       return !file || file.source !== item.source || file.checksum !== item.checksum || !Array.isArray(file.normalized)
         || !file.finalizedMapping || sha256(JSON.stringify(file.finalizedMapping)) !== item.mappingChecksum;
@@ -50,10 +51,10 @@ export async function processNextRun() {
     if (!await progress(35)) return true;
     const data = new Map(files.map((file) => [file.source, file.normalized as Row[]]));
     const { findings, summary } = reconcile({
-      orders: data.get("orders") ?? [], settlements: data.get("settlements") ?? [], bank: data.get("bank-deposits") ?? [],
+      orders: data.get("orders") ?? [], settlements: data.get("settlements") ?? [], bank: data.get("bank-deposits") ?? [], inventory: data.get("inventory"),
     }, {
       workflow: run.workflow as Workflow, from: run.from, through: run.through, timeZone: run.timeZone,
-      bankCoverageThrough: run.bankCoverageThrough ?? undefined,
+      bankCoverageThrough: run.bankCoverageThrough ?? undefined, location: run.location ?? undefined,
     });
     const batchSize = 200;
     for (let offset = 0; offset < findings.length; offset += batchSize) {

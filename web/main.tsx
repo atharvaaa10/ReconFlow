@@ -93,6 +93,7 @@ function Members({ base }: { base: string }) {
     </section>
     <section className="card">
       <h2>Workspace access</h2>
+      <p className="muted hint">Workspace ID <code>{base.split("/").at(-1)}</code></p>
       <div className="table-scroll"><table><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead>
         <tbody>{members.map((member) => <tr key={member.id}><td>{member.email}</td><td>{member.role === "admin" ? "Admin" : "Reviewer"}</td><td>{member.role === "reviewer" ? <button className="text-button" disabled={busy} aria-label={`Remove ${member.email}`} onClick={() => void remove(member.id)}>Remove</button> : "—"}</td></tr>)}</tbody>
       </table></div>

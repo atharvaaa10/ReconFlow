@@ -2,7 +2,13 @@
 
 ## Current handoff
 
-Phase 4 is complete under the free local release scope. Phase 5 begins with **P5-01** after user confirmation in [Tasks and backlog](TASKS-BACKLOG.md).
+Phase 5 is complete for the free local release in [Tasks and backlog](TASKS-BACKLOG.md).
+
+## Session 09 · Inventory and scheduled imports · 1 December 2026
+
+- Added warehouse and period inventory runs, quantity-aware cases and exports, and a local scheduled CSV import with freshness and admin retry.
+- Defined a movement count declaration to distinguish a suspicious stock difference from an incomplete export. The fixture covers both outcomes alongside a valid stock count.
+- The production build and all 13 automated tests passed with MongoDB. Chrome verified scheduled import failure and retry, unchanged-file deduplication, inventory runs, evidence, explanations, CSV export, and mobile width. A live merchant pilot remains outside the local portfolio scope.
 
 ## Session 08 · Local release scope · 1 December 2026
 

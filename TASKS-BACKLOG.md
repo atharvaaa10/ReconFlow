@@ -49,9 +49,9 @@ Verification details and test commands are in [Sessions and learning](SESSIONS-L
 
 ## Phase 5 · Expansion
 
-- [ ] P5-01 Add inventory import and comparison for one warehouse and reporting window, then test missing movement evidence. **R11**
-- [ ] P5-02 Add a read-only scheduled import from a local drop folder using synthetic CSVs. Track freshness and failed syncs. **R12**
+- [x] P5-01 Add inventory import and comparison for one warehouse and reporting window, then test missing movement evidence. **R11**
+- [x] P5-02 Add a read-only scheduled import from a local drop folder using synthetic CSVs. Track freshness and failed syncs. **R12**
 
-**Exit:** The third workflow reuses the same review and evidence screens, and a recurring import can be inspected and retried.
+**Passed locally.** The inventory fixture distinguishes matched, mismatched, and insufficient evidence outcomes. The scheduled import test checks periodic polling, validation failure, correction, deduplication, workspace access, and the inventory run through CSV export. All 13 tests passed with MongoDB and Chrome verified the browser flow.
 
 When changing scope, update [Plan and PRD](PLAN-PRD.md). Record tradeoffs in [Security and decisions](SECURITY-DECISIONS.md) and summarize verified work in [Sessions and learning](SESSIONS-LEARNING.md).

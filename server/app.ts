@@ -13,6 +13,7 @@ import { checkMapping, InputError, mappingSchema, parseCsv, validateCsv } from "
 import { Enrollment, Mapping, Session, Upload, User, Workspace } from "./models.ts";
 import { runRoutes } from "./run-routes.ts";
 import { createCaseRoutes } from "./case-routes.ts";
+import type { InventorySchedule } from "./scheduled-import.ts";
 import type { ExplanationProvider } from "./explanations.ts";
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -46,7 +47,9 @@ function uploadSummary(upload: {
 }
 
 export function createApp(publicOrigin: string, explanationProvider?: ExplanationProvider,
-  { enrollmentRequired = false, trustProxyHops = 0 } = {}) {
+  { enrollmentRequired = false, trustProxyHops = 0, schedule }: {
+    enrollmentRequired?: boolean; trustProxyHops?: number; schedule?: InventorySchedule;
+  } = {}) {
   const app = express();
   const secure = new URL(publicOrigin).protocol === "https:";
   app.disable("x-powered-by");
@@ -195,7 +198,8 @@ export function createApp(publicOrigin: string, explanationProvider?: Explanatio
 
   scoped.get("/samples/:source", (req, res) => {
     const source = sourceSchema.parse(req.params.source);
-    const path = fileURLToPath(new URL(`../fixtures/phase-0/${source}.csv`, import.meta.url));
+    const phase = source === "inventory" ? "phase-5" : "phase-0";
+    const path = fileURLToPath(new URL(`../fixtures/${phase}/${source}.csv`, import.meta.url));
     res.download(path, `${source}.csv`);
   });
   scoped.get("/uploads", async (req, res) => {
@@ -265,6 +269,17 @@ export function createApp(publicOrigin: string, explanationProvider?: Explanatio
     res.json({ id: mapping.id, name, source, columns, settings, version: mapping.version });
   });
 
+  scoped.get("/scheduled-import", async (_req, res) => {
+    res.json({ ...(await schedule?.status(String(res.locals.workspaceId))), enabled: schedule?.appliesTo(String(res.locals.workspaceId)) ?? false,
+      canRetry: res.locals.role === "admin" });
+  });
+  scoped.post("/scheduled-import/retry", importLimiter, async (_req, res) => {
+    requireAdmin(res.locals.role);
+    const workspaceId = String(res.locals.workspaceId);
+    if (!schedule?.appliesTo(workspaceId)) throw new InputError("Scheduled import is disabled.", 404);
+    await schedule.run();
+    res.json({ ...await schedule.status(workspaceId), enabled: true, canRetry: true });
+  });
   scoped.use("/runs", runRoutes);
   scoped.use("/cases", createCaseRoutes(explanationProvider));
   app.use("/api", (_req, _res, next) => next(new InputError("Endpoint not found.", 404)));

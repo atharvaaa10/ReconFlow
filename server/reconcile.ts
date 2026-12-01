@@ -2,10 +2,13 @@ import type { SourceType } from "../shared/imports.ts";
 import { findingGroups } from "../shared/runs.ts";
 import type { Evidence, Finding, FindingGroup, FindingStatus, FindingSummary, Workflow } from "../shared/runs.ts";
 
+import { compareInventory } from "./inventory.ts";
+
 export const algorithmVersion = "1.0.0";
+export const inventoryVersion = "inventory-1.0.0";
 export type Row = { line: number; fields: Record<string, string | number | null> };
-type Inputs = { orders: Row[]; settlements: Row[]; bank: Row[] };
-type Period = { workflow: Workflow; from: string; through: string; timeZone: string; bankCoverageThrough?: string };
+type Inputs = { orders: Row[]; settlements: Row[]; bank: Row[]; inventory?: Row[] };
+type Period = { workflow: Workflow; from: string; through: string; timeZone: string; bankCoverageThrough?: string; location?: string };
 
 function groupBy<T>(rows: T[], keyFor: (row: T) => string) {
   const groups = new Map<string, T[]>();
@@ -233,14 +236,19 @@ function compareRefunds(orderData: Deduped, settlementData: Deduped, period: Per
 
 export function reconcile(inputs: Inputs, period: Period) {
   const findings: Finding[] = [];
-  const localDate = dateReader(period.timeZone);
-  const orders = uniqueRows("orders", inputs.orders, "record_id", findings);
-  const settlements = uniqueRows("settlements", inputs.settlements, "entry_id", findings);
-  if (period.workflow !== "refunds") {
-    const bank = uniqueRows("bank-deposits", inputs.bank, "deposit_id", findings);
-    comparePayouts(orders, settlements, bank, period, localDate, findings);
+  if (period.workflow === "inventory") {
+    const data = uniqueRows("inventory", inputs.inventory ?? [], "record_id", findings);
+    findings.push(...compareInventory(data, period.from, period.through, period.location ?? ""));
+  } else {
+    const localDate = dateReader(period.timeZone);
+    const orders = uniqueRows("orders", inputs.orders, "record_id", findings);
+    const settlements = uniqueRows("settlements", inputs.settlements, "entry_id", findings);
+    if (period.workflow !== "refunds") {
+      const bank = uniqueRows("bank-deposits", inputs.bank, "deposit_id", findings);
+      comparePayouts(orders, settlements, bank, period, localDate, findings);
+    }
+    if (period.workflow !== "payouts") compareRefunds(orders, settlements, period, localDate, findings);
   }
-  if (period.workflow !== "payouts") compareRefunds(orders, settlements, period, localDate, findings);
   const summary = Object.fromEntries(findingGroups.map((group) => [group, { total: 0, matched: 0, needsAttention: 0 }])) as FindingSummary;
   for (const item of findings) {
     const counts = summary[item.group];

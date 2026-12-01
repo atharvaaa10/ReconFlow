@@ -68,6 +68,10 @@ Phase 4 upgraded `csv-parse` to the patched 7.x release. The production dependen
 
 **Accepted.** Use local MongoDB and synthetic files for the demo. GitHub carries the source and synthetic fixtures. Future scheduled imports use a local read-only source. The hosted package and host-specific security checks remain reference material.
 
+### D12 · Schedule one read-only inventory source per app instance
+
+**Implemented.** The operator configures an absolute folder and workspace ID. Only the fixed `inventory.csv` file is read. The reader checks file identity and size and rejects linked sources. The web API accepts no filesystem paths. Workspace members see status and admins can request a retry. Source files stay in the operator's folder. The UI reports validation line and field without exposing local paths.
+
 ## Open decisions
 
 - Verify external export headers, source cutoff semantics, and settlement identifiers before adding a live data connector. The Phase 0 contract is for synthetic imports.

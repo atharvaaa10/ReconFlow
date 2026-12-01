@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { cpus } from "node:os";
 import { performance } from "node:perf_hooks";
-import { sourceFields, sourceTypes } from "../shared/imports.ts";
+import { sourceFields, commerceSourceTypes as sourceTypes } from "../shared/imports.ts";
 import type { Settings } from "../shared/imports.ts";
 import { parseCsv, validateCsv } from "../server/csv.ts";
 import { reconcile } from "../server/reconcile.ts";

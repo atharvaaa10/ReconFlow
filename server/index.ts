@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { createApp } from "./app.ts";
 import { models } from "./models.ts";
 import { runModels } from "./run-models.ts";
+import { createInventorySchedule, scheduleConfig } from "./scheduled-import.ts";
 import { startWorker } from "./run-worker.ts";
 import { ReviewCase } from "./case-model.ts";
 
@@ -20,12 +21,14 @@ try {
   }
   await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
   await Promise.all([...models, ...runModels, ReviewCase].map((model) => model.init()));
+  const schedule = createInventorySchedule(scheduleConfig());
   const stopWorker = startWorker();
-  const server = createApp(publicOrigin, undefined, { enrollmentRequired: production, trustProxyHops }).listen(port, host, () => {
+  schedule.start();
+  const server = createApp(publicOrigin, undefined, { enrollmentRequired: production, trustProxyHops, schedule }).listen(port, host, () => {
     console.log(`ReconFlow API listening on http://${host}:${port}`);
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => server.close(() => { void stopWorker().then(() => mongoose.disconnect()); }));
+    process.once(signal, () => server.close(() => { void Promise.all([stopWorker(), schedule.stop()]).then(() => mongoose.disconnect()); }));
   }
 } catch (error) {
   console.error("API startup failed. Check MONGODB_URI, PUBLIC_ORIGIN, and TRUST_PROXY_HOPS.",
