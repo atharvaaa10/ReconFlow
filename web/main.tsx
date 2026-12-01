@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { api, ApiError, json, message } from "./api.ts";
 import { Imports } from "./imports.tsx";
 import { Runs } from "./runs.tsx";
+import { Cases } from "./cases.tsx";
 import "./style.css";
 
 type Account = { email: string };
@@ -16,8 +17,17 @@ function Brand() {
 
 function SignIn({ onSignIn }: { onSignIn: (account: Account) => void }) {
   const [register, setRegister] = useState(false);
+  const [enrollmentRequired, setEnrollmentRequired] = useState<boolean | undefined>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!register) return;
+    const controller = new AbortController();
+    void api<{ enrollmentRequired: boolean }>("/config", { signal: controller.signal })
+      .then((config) => { if (!controller.signal.aborted) setEnrollmentRequired(config.enrollmentRequired); })
+      .catch((reason) => { if (!controller.signal.aborted) setError(message(reason)); });
+    return () => controller.abort();
+  }, [register]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -38,8 +48,9 @@ function SignIn({ onSignIn }: { onSignIn: (account: Account) => void }) {
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
         <label>Password<input name="password" type="password" autoComplete={register ? "new-password" : "current-password"} minLength={register ? 12 : undefined} maxLength={128} required /></label>
         {register && <p className="muted hint">Use at least 12 characters.</p>}
+        {register && enrollmentRequired && <label>Enrollment code<input name="enrollmentCode" required maxLength={48} autoComplete="off" /></label>}
         {error && <p role="alert" className="error">{error}</p>}
-        <button disabled={busy} type="submit">{busy ? "Working…" : register ? "Create account" : "Sign in"}</button>
+        <button disabled={busy || (register && enrollmentRequired === undefined)} type="submit">{busy ? "Working…" : register ? "Create account" : "Sign in"}</button>
         <button className="text-button" type="button" disabled={busy} onClick={() => { setRegister(!register); setError(""); }}>{register ? "Back to sign in" : "Create an account"}</button>
       </form>
     </section>
@@ -92,7 +103,8 @@ function Members({ base }: { base: string }) {
 function WorkspaceApp({ account, onLogout }: { account: Account; onLogout: () => void }) {
   const [spaces, setSpaces] = useState<Workspace[]>([]);
   const [selected, setSelected] = useState("");
-  const [page, setPage] = useState<"imports" | "runs" | "members">("imports");
+  const [page, setPage] = useState<"imports" | "runs" | "cases" | "members">("imports");
+  const [reportRun, setReportRun] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -139,6 +151,9 @@ function WorkspaceApp({ account, onLogout }: { account: Account; onLogout: () =>
       <nav aria-label="Workspace">
         {workspace && <button aria-current={!creating && page === "imports" ? "page" : undefined} onClick={() => { setPage("imports"); setCreating(false); }}>Imports</button>}
         {workspace && <button aria-current={!creating && page === "runs" ? "page" : undefined} onClick={() => { setPage("runs"); setCreating(false); }}>Runs</button>}
+        {workspace && <button aria-current={!creating && page === "cases" ? "page" : undefined} onClick={() => {
+          setReportRun(undefined); setPage("cases"); setCreating(false);
+        }}>Exceptions</button>}
         {workspace?.role === "admin" && <button aria-current={!creating && page === "members" ? "page" : undefined} onClick={() => { setPage("members"); setCreating(false); }}>Members</button>}
         {workspace && <button onClick={() => setCreating(true)} aria-current={creating ? "page" : undefined}>New workspace</button>}
       </nav>
@@ -152,7 +167,9 @@ function WorkspaceApp({ account, onLogout }: { account: Account; onLogout: () =>
           <label>Workspace name<input name="name" required minLength={2} maxLength={80} /></label><button disabled={busy}>Create workspace</button>
         </form></section>
       </> : page === "members" && workspace.role === "admin" ? <Members key={selected} base={base} />
-        : page === "runs" ? <Runs key={selected} base={base} /> : <Imports key={selected} base={base} />}
+        : page === "runs" ? <Runs key={selected} base={base} review={(run) => { setReportRun(run); setPage("cases"); }} />
+        : page === "cases" ? <Cases key={selected} base={base} runId={reportRun} clearRun={() => setReportRun(undefined)} />
+        : <Imports key={selected} base={base} />}
     </main>
   </div>;
 }

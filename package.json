@@ -2,7 +2,9 @@
   "name": "operations-reconciliation",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=24"},
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "concurrently -k -n api,web npm:dev:api npm:dev:web",
     "dev:api": "node --env-file-if-exists=.env --watch server/index.ts",
@@ -13,7 +15,7 @@
     "start": "node --env-file-if-exists=.env server/index.ts"
   },
   "dependencies": {
-    "csv-parse": "^6.1.0",
+    "csv-parse": "^7.0.3",
     "express": "^5.1.0",
     "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",

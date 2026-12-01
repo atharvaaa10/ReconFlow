@@ -4,8 +4,8 @@
 
 - React and TypeScript for import mapping, run history, case review, and reports.
 - Node.js, Express, and TypeScript for HTTP APIs, validation, reconciliation rules, and the AI integration. Use MongoDB with Mongoose for application data.
-- Run the API and a Node worker from one repository. Phase 1 stores bounded imports in local MongoDB. Deploy with MongoDB Atlas, private S3 input storage, an SQS-backed worker, and CloudWatch logs and alarms. Choose web hosting at the deployment phase.
-- Start with a MongoDB-backed job record and one local worker. Keep the matching function independent of transport so the AWS deployment can use SQS without rewriting the rules.
+- The deployment package runs the web app, Express API, and MongoDB-backed worker in a Node container behind Caddy. The verified portfolio setup uses local MongoDB for private bounded inputs and job records. The app port stays on the Compose network.
+- The matching function stays independent of storage and transport. A separate queue or object store can be added if operating volume calls for either.
 
 <a id="run-phase-1-locally"></a>
 
@@ -26,6 +26,31 @@ To try Phase 2, finalize all three sample CSVs, open **Runs**, select those file
 
 Run `npm run build` to check TypeScript and bundle the UI. Run `npm test` for the CSV contracts. For the HTTP integration check, set `TEST_MONGODB_URI` to a local test server where the test can create and drop its own randomly named database, then run `npm test`. The integration checks cover workspace isolation, idempotent run creation, and recovery from an expired worker lease.
 
+### Review and explain a finding
+
+From a completed run, select **Review run exceptions**. The sample combined run produces seven cases. Open **BAT-200** to see the settled amount and bank credit, expand its source rows, request an explanation, and record a resolution note. The queue can filter by run, workflow, finding group or type, case status, and age. **Export CSV** downloads all cases in the current filter, up to 5,000.
+
+The default explanation uses the existing rules and computed facts. To enable model-assisted ranking, install Ollama separately, run it in local-only mode, and download a local model that supports structured outputs. Set `OLLAMA_MODEL` in the app's `.env` to the exact installed model name and restart the app. The server calls `http://127.0.0.1:11434/api/chat`. A timeout, invalid response, or absent model falls back to the rules-based explanation. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+## Deploy a synthetic demo
+
+The portfolio release uses [local startup](#run-locally). The hosting configuration below is retained as an optional reference.
+
+The [Dockerfile](Dockerfile) builds the React bundle and ships the API, worker, and synthetic sample CSVs in a non-root image. The [deployment Compose file](deploy/compose.yaml) serves it through Caddy. Runtime configuration lives in `deploy/.env` on the host. Copy [the deployment example](deploy/.env.example) on the host and grant access only to the user operating Docker.
+
+1. Prepare a Linux host with Docker and Docker Compose v2.24.4 or later. Point a domain at the host, expose HTTP and HTTPS, and restrict host administration. The app's internal port 3000 stays private. Caddy issues and renews the certificate when DNS and inbound routing are in place. [Caddy HTTPS requirements](https://caddyserver.com/docs/automatic-https)
+2. Set `RECONFLOW_DOMAIN`, its exact HTTPS `PUBLIC_ORIGIN`, and `TRUST_PROXY_HOPS=1` for the provided proxy. Set `MONGODB_URI` to a dedicated TLS database URI. On Atlas grant the app user read/write on the demo database and allowlist the host's stable egress IP. Start with a fresh demo database for enrolled users. [Atlas IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/)
+3. Run `docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build`. Check `docker compose --env-file deploy/.env -f deploy/compose.yaml ps` and request `/api/ready` on the HTTPS origin. Readiness pings MongoDB and returns 503 if unavailable. `/api/health` checks whether the API process is responding.
+4. Issue an enrollment code with `docker compose --env-file deploy/.env -f deploy/compose.yaml exec app node server/enroll.ts reviewer@example.com`. Deliver it privately to that address. The recipient enters the email, their chosen password, and the code when creating an account. Reissuing a code invalidates the previous one. Use synthetic files and a separate demo database.
+5. The base Compose configuration uses bounded container logs. On EC2, pre-create a CloudWatch log group with a retention period. Grant the instance role permission to create log streams and put events for that group. Set `AWS_REGION` and `RECONFLOW_LOG_GROUP` in `deploy/.env`, and pass `-f deploy/compose.cloudwatch.yaml` after the base Compose file. Set an EC2 `StatusCheckFailed` alarm and an HTTPS monitor for `/api/ready` with an alert destination you control. [CloudWatch status check alarms](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html)
+
+### Demo and recovery check
+
+- Enroll a demo reviewer, create a workspace, and import the three sample exports. Run the combined workflow using **Use sample dates**.
+- Show the separate pending and overdue deposits, then open **BAT-200**. The run should show a ₹5 shortfall. The review queue should show seven cases. Open the bank record, request an explanation, add a note, resolve the case, filter to resolved, and download the CSV. Reopen the case and check its activity history.
+- Restart the app with `docker compose --env-file deploy/.env -f deploy/compose.yaml restart app`. Request `/api/ready` again and confirm the case history survived. A run interrupted during processing can resume after its lease expires. Review the run attempt count and check that only one complete set of findings is visible. The MongoDB integration test covers an expired lease with partial writes.
+- For rollback, restore the last known good source release and rebuild the app. Keep the current demo database and TLS volumes. Check readiness and repeat the sample walkthrough after rollback.
+
 ## Phase 1 implementation
 
 - The React UI and Express API share TypeScript import contracts. Vite proxies same-origin API requests during development. Express serves the built UI from `dist`. When running the built app directly on port 3000, set `PUBLIC_ORIGIN=http://127.0.0.1:3000`.
@@ -41,20 +66,27 @@ Run `npm run build` to check TypeScript and bundle the UI. Run `npm test` for th
 - Findings hold computed values and file-and-line references. Pagination is available for run history and each finding group. The counts in each group describe its own comparisons since a single refund can also affect a payout.
 - Refunds with an expected processor reference use that reference and order ID. An expected refund with no reference can yield a candidate by order, amount, and local date. A reviewer still needs to confirm the candidate. Conflicting records suppress definitive conclusions for the affected comparison.
 
+## Phase 3 implementation
+
+- The worker creates one case per actionable finding in a completed run. It reads the published attempt only and upserts by finding ID, with insert-only defaults. This backfills Phase 2 runs and preserves existing review actions on retries. Matching records and pending deposits remain in run results. Deliberate reruns receive separate cases.
+- Cases keep an assignee, a review status, and up to 200 activity entries. An assignment or status change updates the case and appends the event atomically. Resolution requires a note. An assignee must belong to the workspace.
+- Case detail resolves up to 30 normalized rows from the run's finalized uploads and checks the source checksum. CSV includes all source line references. The report counts unresolved cases and sums known absolute differences separately by finding group and currency. Related findings can overlap.
+- Explain requests read computed facts and a bounded evidence list. A local model can rank approved next checks and cite numbered evidence. The server validates the output and renders authoritative facts, uncertainty, and checked citations. Requests are on demand and the response is returned to the browser.
+
 ## Data flow
 
 1. Upload a file, store its bytes and checksum, and preview headers and sample rows.
 2. Confirm a saved or new mapping. Validate rows and persist normalized records with upload ID and source row number. Show rejected rows by source line and keep the upload in draft. Run creation requires finalized inputs.
 3. Queue a run with finalized input IDs, a copy and checksum of each finalized mapping, reporting window, currency, and algorithm version. A worker claims the job and writes results under that run ID.
 4. Publish completed results after output persistence. Expose progress and failure states. Expired claims can be retried. Use idempotent result writes and ensure only the current claimed attempt can publish final status.
-5. Let reviewers inspect amounts and source line references. Phase 3 adds case actions and AI explanations.
+5. Publish actionable findings to the exception queue. Reviewers can inspect source rows, record an action, export the filtered queue, or request an explanation.
 
 ## Storage model
 
 - **Users and memberships** hold identity, workspace, and role. **Workspaces** own uploads, runs, evidence, and review history.
 - **Uploads and mappings** hold source type, original file reference, checksum, validation summary, field mapping, and mapping version. **Normalized records** hold typed values and a source row reference.
-- **Runs and findings** hold input snapshots, status, execution metadata, rule results, and expected versus observed values. Phase 3 plans **cases and case events** for assignment, status, comments, and resolution history. Use a stable case fingerprint when reliable business identifiers let repeated imports surface the same issue.
-- Phase 3 plans to store **AI explanations** with structured output, model and prompt versions, the evidence fingerprint, and generation status. A changed fingerprint signals that the explanation needs refreshing.
+- **Runs and findings** hold input snapshots, status, execution metadata, rule results, and expected versus observed values. **Cases** hold the actionable finding and its review history. The finding ID identifies the case across retries within one run.
+- Explanations are generated on demand from the current case and are held in browser state for that view.
 
 ## Matching and amounts
 
@@ -79,13 +111,13 @@ For an identical entry repeated within one export, retain the first occurrence f
 
 ## HTTP and browser flow
 
-The browser has **Imports**, **Runs**, and an admin-only **Members** view. It polls the selected run while it is queued or running.
+The browser has **Imports**, **Runs**, **Exceptions**, and an admin-only **Members** view. It polls the selected run while it is queued or running.
 
 - Accounts use `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/me`. Use `GET /api/workspaces` to list memberships and `POST /api/workspaces` to create a workspace.
 - The following paths are relative to `/api/workspaces/:workspaceId`. Admins list or add members with `GET/POST /members` and remove reviewers with `DELETE /members/:memberId`.
 - Use `GET /samples/:source` to download a fixture, `GET/POST /uploads` to list or upload files, and `GET /uploads/:uploadId` for a preview. Uploads use multipart fields `source` and `file`. Submit `columns` and `settings` to `POST /uploads/:uploadId/finalize`. A validation failure returns HTTP 422 and errors with source line numbers.
 - Use `GET /mappings?source=...` to list saved mappings and `PUT /mappings` to save a named mapping.
 - Use `POST /runs` with a UUID `Idempotency-Key` to queue work and `GET /runs?page=...` for history. Read status with `GET /runs/:runId`, load a completed result with `GET /runs/:runId/findings?group=...&page=...`, or requeue a failed run with `POST /runs/:runId/retry`.
-- Phase 3 will add the exception review and reporting interfaces, including CSV export and explanation requests.
+- Use `GET /cases` for the filtered queue and totals, `GET /cases/export` for CSV, `GET /cases/assignees` for workspace members, and `GET /cases/:caseId` for evidence and activity. Use `POST /cases/:caseId/actions` to assign, comment, or change status, and `POST /cases/:caseId/explain` for an explanation.
 
 Security choices and deferred questions are in [Security and decisions](SECURITY-DECISIONS.md).

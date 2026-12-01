@@ -4,6 +4,7 @@ const id = Schema.Types.ObjectId;
 const userSchema = new Schema({
   email: { type: String, required: true, unique: true },
   passwordHash: { type: String, required: true },
+  enrollmentVerifiedAt: Date,
 }, { timestamps: true });
 const memberSchema = new Schema({
   userId: { type: id, required: true },
@@ -24,6 +25,11 @@ workspaceSchema.index({ "members.userId": 1 });
 const sessionSchema = new Schema({
   tokenHash: { type: String, required: true, unique: true },
   userId: { type: id, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+});
+const enrollmentSchema = new Schema({
+  email: { type: String, required: true, unique: true },
+  codeHash: { type: String, required: true },
   expiresAt: { type: Date, required: true, expires: 0 },
 });
 const uploadSchema = new Schema({
@@ -53,6 +59,7 @@ mappingSchema.index({ workspaceId: 1, source: 1, name: 1 }, { unique: true });
 export const User = mongoose.model("User", userSchema);
 export const Workspace = mongoose.model("Workspace", workspaceSchema);
 export const Session = mongoose.model("Session", sessionSchema);
+export const Enrollment = mongoose.model("Enrollment", enrollmentSchema);
 export const Upload = mongoose.model("Upload", uploadSchema);
 export const Mapping = mongoose.model("Mapping", mappingSchema);
-export const models = [User, Workspace, Session, Upload, Mapping];
+export const models = [User, Workspace, Session, Upload, Mapping, Enrollment];

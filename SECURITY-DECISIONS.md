@@ -11,11 +11,12 @@
 - Use TLS, least-privilege service identities, and managed secret storage in the deployed app. Set limits on AI calls and worker attempts.
 - Audit workspace access changes, uploads and deletions, and case status changes. Record actor, action, and time without copying underlying financial data into the audit trail.
 
-## Verified through Phase 2
+## Verified through Phase 3
 
 - The workspace integration test checks that unrelated users cannot read imports or mappings, reviewers cannot manage members, and revocation removes access. The test also checks that a request from an unauthorized origin is rejected. [Workspace integration test](tests/workspace.test.ts)
 - The queue integration test checks that another workspace cannot read findings or create a run using foreign uploads. It also verifies that partial results from an expired attempt stay hidden. [Run integration test](tests/runs.test.ts)
-- Account enrollment for a hosted pilot, import deletion and retention, safe CSV export, and model data handling remain release gates. Use synthetic data for local demonstrations.
+- Phase 3 cases, actions, explanation requests, and exports are workspace scoped. Tests cover foreign case IDs and export isolation. CSV export quotes fields and neutralizes formula-like text while preserving numeric values.
+- Hosted account enrollment, import deletion and retention, and review of any future hosted model provider remain release gates. Use synthetic data for local demonstrations.
 
 ## Decision log
 
@@ -37,7 +38,7 @@
 
 ### D05 · Grow infrastructure in phases
 
-**Accepted.** Use one codebase and a local worker first. Add cloud file storage, managed database, and AWS queueing at deployment. Revisit hosting and budgets at Phase 4.
+**Updated in Phase 4.** Deploy the API and MongoDB queue worker together for the synthetic demo. Store bounded inputs in the dedicated database. See D10 for the hosting and enrollment decision.
 
 ### D06 · Use opaque browser sessions
 
@@ -51,11 +52,27 @@
 
 **Implemented.** MongoDB claims are scoped to one attempt token and a lease expiry. Finding writes are private to their attempt until a conditional update publishes it. Run endpoints enforce membership, then filter by workspace and published attempt. Use a workspace-scoped idempotency key and request fingerprint for submissions. Do not log row contents on worker errors.
 
+### D09 · Keep model input bounded and verify its output
+
+**Implemented.** The optional model adapter uses a loopback-only endpoint with a timeout. It sends finding group and status, amount availability, and limited evidence metadata such as source type, entry type, and amount. It excludes filenames, references, comments, account details, and raw CSV rows. The model selects from a fixed list of next checks and numeric evidence IDs. Reject malformed output and unsupported selections. Render facts from the reconciliation engine. Explain requests are rate limited and concurrent requests from the same user are rejected.
+
+### D10 · Use a private database and one-time enrollment for the hosted demo
+
+**Implemented in the deployment package.** The production container runs without root and sits behind the HTTPS proxy. Production enrollment consumes a code tied to one email address and expiring after 24 hours. Store only the code hash. The operator proves delivery by sending the code directly to the intended recipient. Production sign-in and sessions reject unenrolled users. The test covers missing, expired, mismatched, and concurrently reused codes.
+
+Use a dedicated demo database with restricted network access. Retain original bounded CSV and normalized rows in MongoDB for atomic finalization. Leave the model unset in the production package unless a local model runtime is configured. The demo uses synthetic data.
+
+Phase 4 upgraded `csv-parse` to the patched 7.x release. The production dependency audit reported zero known vulnerabilities after the update.
+
+### D11 · Keep the portfolio release local
+
+**Accepted.** Use local MongoDB and synthetic files for the demo. GitHub carries the source and synthetic fixtures. Future scheduled imports use a local read-only source. The hosted package and host-specific security checks remain reference material.
+
 ## Open decisions
 
 - Verify external export headers, source cutoff semantics, and settlement identifiers before adding a live data connector. The Phase 0 contract is for synthetic imports.
-- Select the AI model and verify provider retention options before Phase 3.
-- Verify account email ownership or use invitations with proof of delivery before a hosted pilot. The local Phase 1 sign-up accepts unverified email addresses.
+- Choose the local demo model when available. Review retention and access settings before considering any hosted provider.
+- Confirm the hosting account, domain, Atlas access, alert destination, and delivery process for enrollment codes before external release. Local development still allows ordinary sign-up.
 - Set retention, file limits, and currency scope defaults before accepting pilot data. Use INR for the initial synthetic demo.
 
 Add new decisions with the status, alternatives considered, and the impact on implementation.

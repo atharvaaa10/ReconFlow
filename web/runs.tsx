@@ -9,7 +9,7 @@ import { PageButtons, RunBadge, RunResults } from "./run-results.tsx";
 
 type History = { items: RunSummary[]; page: number; pages: number; total: number };
 
-export function Runs({ base }: { base: string }) {
+export function Runs({ base, review }: { base: string; review: (runId: string) => void }) {
   const [workflow, setWorkflow] = useState<Workflow>("both");
   const [uploads, setUploads] = useState<UploadSummary[]>();
   const [history, setHistory] = useState<History>();
@@ -135,7 +135,7 @@ export function Runs({ base }: { base: string }) {
         <button type="submit" disabled={busy || missingInputs}>{busy ? "Working…" : "Start reconciliation"}</button>
       </form>
     </section>
-    {selection && run?.id === selection.id && <RunResults key={run.id} base={base} run={run} retry={() => void retry()} disabled={busy} />}
+    {selection && run?.id === selection.id && <RunResults key={run.id} base={base} run={run} retry={() => void retry()} disabled={busy} review={review} />}
     {selection && run?.id !== selection.id && !error && <p role="status">Loading run…</p>}
     <section className="card"><h2>Run history</h2>
       {history?.items.length ? <div className="table-scroll"><table><thead><tr><th>Created</th><th>Workflow</th><th>Reporting period</th><th>Status</th></tr></thead>

@@ -3,19 +3,24 @@ import express from "express";
 import type { Request } from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
-import { isValidObjectId } from "mongoose";
+import mongoose, { isValidObjectId } from "mongoose";
 import multer from "multer";
 import { z } from "zod";
 import { limits, sourceTypes } from "../shared/imports.ts";
 import type { SourceType, UploadSummary } from "../shared/imports.ts";
 import { endSession, hashPassword, sessionHash, sha256, startSession, verifyPassword } from "./auth.ts";
 import { checkMapping, InputError, mappingSchema, parseCsv, validateCsv } from "./csv.ts";
-import { Mapping, Session, Upload, User, Workspace } from "./models.ts";
+import { Enrollment, Mapping, Session, Upload, User, Workspace } from "./models.ts";
 import { runRoutes } from "./run-routes.ts";
+import { createCaseRoutes } from "./case-routes.ts";
+import type { ExplanationProvider } from "./explanations.ts";
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
 const credentials = z.object({ email, password: z.string().min(1).max(128) });
-const registration = credentials.extend({ password: z.string().min(12).max(128) });
+const registration = credentials.extend({
+  password: z.string().min(12).max(128),
+  enrollmentCode: z.string().trim().max(48).optional(),
+});
 const workspaceName = z.object({ name: z.string().trim().min(2).max(80) });
 const sourceSchema = z.enum(sourceTypes);
 const mappingRequest = mappingSchema.extend({ name: z.string().trim().min(2).max(80), source: sourceSchema });
@@ -40,10 +45,12 @@ function uploadSummary(upload: {
   };
 }
 
-export function createApp(publicOrigin: string) {
+export function createApp(publicOrigin: string, explanationProvider?: ExplanationProvider,
+  { enrollmentRequired = false, trustProxyHops = 0 } = {}) {
   const app = express();
   const secure = new URL(publicOrigin).protocol === "https:";
   app.disable("x-powered-by");
+  if (trustProxyHops) app.set("trust proxy", trustProxyHops);
   app.use(helmet());
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -60,10 +67,29 @@ export function createApp(publicOrigin: string) {
   });
 
   app.get("/api/health", (_req, res) => { res.json({ status: "ok" }); });
+  app.get("/api/config", (_req, res) => { res.json({ enrollmentRequired }); });
+  app.get("/api/ready", async (_req, res) => {
+    try {
+      if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) throw new Error();
+      await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 3000 });
+      res.json({ status: "ready" });
+    } catch { res.status(503).json({ status: "unavailable" }); }
+  });
   app.post("/api/auth/register", authLimiter, async (req, res) => {
     const input = registration.parse(req.body);
+    let enrollmentVerifiedAt: Date | undefined;
+    if (enrollmentRequired) {
+      if (!input.enrollmentCode || !/^[a-f0-9]{48}$/.test(input.enrollmentCode)) {
+        throw new InputError("A valid enrollment code is required.", 403);
+      }
+      const code = await Enrollment.findOneAndDelete({
+        email: input.email, codeHash: sha256(input.enrollmentCode), expiresAt: { $gt: new Date() },
+      });
+      if (!code) throw new InputError("A valid enrollment code is required.", 403);
+      enrollmentVerifiedAt = new Date();
+    }
     try {
-      const user = await User.create({ email: input.email, passwordHash: await hashPassword(input.password) });
+      const user = await User.create({ email: input.email, passwordHash: await hashPassword(input.password), enrollmentVerifiedAt });
       await startSession(req, res, user.id, secure);
       res.status(201).json({ email: user.email });
     } catch (error) {
@@ -75,7 +101,9 @@ export function createApp(publicOrigin: string) {
     const input = credentials.parse(req.body);
     const user = await User.findOne({ email: input.email });
     const valid = await verifyPassword(input.password, user?.passwordHash);
-    if (!user || !valid) throw new InputError("Email or password is incorrect.", 401);
+    if (!user || !valid || (enrollmentRequired && !user.enrollmentVerifiedAt)) {
+      throw new InputError("Email or password is incorrect.", 401);
+    }
     await startSession(req, res, user.id, secure);
     res.json({ email: user.email });
   });
@@ -88,6 +116,9 @@ export function createApp(publicOrigin: string) {
     const tokenHash = sessionHash(req);
     const session = tokenHash && await Session.findOne({ tokenHash, expiresAt: { $gt: new Date() } });
     if (!session) throw new InputError("Sign in to continue.", 401);
+    if (enrollmentRequired && !await User.exists({ _id: session.userId, enrollmentVerifiedAt: { $type: "date" } })) {
+      throw new InputError("Sign in with an enrolled account.", 401);
+    }
     res.locals.userId = session.userId.toString();
     next();
   });
@@ -136,7 +167,7 @@ export function createApp(publicOrigin: string) {
   scoped.post("/members", async (req, res) => {
     requireAdmin(res.locals.role);
     const input = z.object({ email }).parse(req.body);
-    const user = await User.findOne(input).select("email");
+    const user = await User.findOne({ ...input, ...(enrollmentRequired ? { enrollmentVerifiedAt: { $type: "date" } } : {}) }).select("email");
     if (!user) throw new InputError("Ask the reviewer to register with this email first.", 404);
     const result = await Workspace.updateOne(
       { _id: res.locals.workspaceId, "members.userId": { $ne: user._id } },
@@ -235,6 +266,7 @@ export function createApp(publicOrigin: string) {
   });
 
   scoped.use("/runs", runRoutes);
+  scoped.use("/cases", createCaseRoutes(explanationProvider));
   app.use("/api", (_req, _res, next) => next(new InputError("Endpoint not found.", 404)));
   app.use(express.static(fileURLToPath(new URL("../dist/", import.meta.url))));
   const handleError: express.ErrorRequestHandler = (error, _req, res, next) => {

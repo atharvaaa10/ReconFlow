@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import mongoose from "mongoose";
 import { createApp } from "../server/app.ts";
+import { ReviewCase } from "../server/case-model.ts";
+import { projectNextCompletedRun } from "../server/case-projection.ts";
 import { sha256 } from "../server/auth.ts";
 import { parseCsv, validateCsv } from "../server/csv.ts";
 import { models, Upload } from "../server/models.ts";
@@ -24,7 +26,7 @@ test("run creation is idempotent and a reclaimed worker publishes only a complet
     try { await mongoose.connection.dropDatabase(); }
     finally { await mongoose.disconnect(); }
   });
-  await Promise.all([...models, ...runModels].map((model) => model.init()));
+  await Promise.all([...models, ...runModels, ReviewCase].map((model) => model.init()));
   const server = createApp(origin).listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => { server.close(); });
@@ -41,7 +43,9 @@ test("run creation is idempotent and a reclaimed worker publishes only a complet
     });
     const session = response.headers.get("set-cookie");
     if (session) cookie = session.split(";")[0];
-    return { status: response.status, body: await response.json() };
+    const body = response.status === 204 ? null : response.headers.get("content-type")?.includes("text/csv")
+      ? await response.text() : await response.json();
+    return { status: response.status, body };
   }
   async function register(email: string) {
     assert.equal((await call("/auth/register", "POST", { email, password: "synthetic-runs-test-password" })).status, 201);
@@ -75,6 +79,7 @@ test("run creation is idempotent and a reclaimed worker publishes only a complet
   const runId = created[0].body.id;
   const runPath = `${path}/${runId}`;
   const findingsPath = runPath + "/findings?group=payouts";
+  const casesPath = `/workspaces/${workspaceId}/cases`;
   assert.equal(created[0].body.snapshots[0].mapping.settings.currency, "INR");
   assert.equal(created[0].body.snapshots[0].checksum.length, 64);
   assert.equal(created[0].body.snapshots[0].mappingChecksum.length, 64);
@@ -85,6 +90,7 @@ test("run creation is idempotent and a reclaimed worker publishes only a complet
   await Run.updateOne({ _id: runId }, { $set: { status: "running", attempts: 1, attemptToken: "expired-attempt", progress: 65, leaseUntil: new Date(0) } });
   await RunFinding.create({ runId, workspaceId, attemptToken: "expired-attempt", group: "payouts", ordinal: 0, data: { reference: "partial" } });
   assert.equal((await call(findingsPath)).status, 409);
+  assert.equal(await projectNextCompletedRun(), false);
   const work = await Promise.all([processNextRun(), processNextRun()]);
   assert.equal(work.filter(Boolean).length, 1);
   const completed = await call(runPath);
@@ -98,6 +104,43 @@ test("run creation is idempotent and a reclaimed worker publishes only a complet
   assert.equal(findings.status, 200);
   assert.equal(findings.body.items.length, 8);
   assert.equal(findings.body.items.some((item: { reference: string }) => /partial/.test(item.reference)), false);
+  assert.equal(await projectNextCompletedRun(), true);
+  await Run.updateOne({ _id: runId }, { $unset: { casesProjected: 1 } });
+  assert.equal(await projectNextCompletedRun(), true);
+  assert.equal(await projectNextCompletedRun(), false);
+  const projected = await call(casesPath + "?runId=" + runId);
+  assert.equal(projected.body.total, 7);
+  const queue = await call(casesPath + "?runId=" + runId + "&group=payouts&type=amount_mismatch");
+  assert.equal(queue.body.total, 1, JSON.stringify(queue.body));
+  assert.deepEqual(queue.body.totals, [{
+    group: "payouts", currency: "INR", unresolved: 1, withKnownDifference: 1, knownDifferenceMinor: "500",
+  }]);
+  const review = casesPath + "/" + queue.body.items[0].id;
+  const detail = await call(review);
+  assert.equal(detail.body.finding.reference, "BAT-200");
+  assert.ok(detail.body.evidence.some((row: { filename: string; line: number; fields?: { amount_minor?: number } }) =>
+    row.filename === "bank-deposits.csv" && row.line === 3 && row.fields?.amount_minor === 170500));
+  assert.equal((await call(review + "/explain", "POST")).body.mode, "fallback");
+  const owner = (await call(casesPath + "/assignees")).body[0].id;
+  assert.equal((await call(review + "/actions", "POST", { action: "assign", assigneeId: owner })).status, 204);
+  assert.equal((await call(review + "/actions", "POST", { action: "comment", text: "Checked the settlement." })).status, 204);
+  assert.equal((await call(review + "/actions", "POST", { action: "status", status: "resolved" })).status, 400);
+  assert.equal((await call(review + "/actions", "POST", { action: "status", status: "resolved", note: "Recorded the fee difference." })).status, 204);
+  const resolved = await call(casesPath + "?status=resolved");
+  assert.equal(resolved.body.total, 1);
+  assert.deepEqual(resolved.body.totals, []);
+  const csv = await call(casesPath + "/export?status=resolved");
+  assert.match(csv.body, /BAT-200.*"-500".*bank-deposits:3/);
+  assert.doesNotMatch(csv.body, /BAT-500/);
+  assert.equal((await call(review + "/actions", "POST", { action: "status", status: "open" })).status, 204);
+  const reopened = await call(review);
+  assert.equal(reopened.body.status, "open");
+  assert.equal(reopened.body.assigneeId, owner);
+  assert.deepEqual(reopened.body.events.map((event: { kind: string }) => event.kind),
+    ["assigned", "commented", "status_changed", "status_changed"]);
+  await Run.updateOne({ _id: runId }, { $unset: { casesProjected: 1 } });
+  await projectNextCompletedRun();
+  assert.equal((await call(review)).body.events.length, 4);
 
   const replay = await call(path, "POST", input, randomUUID());
   assert.equal(replay.status, 201);
@@ -119,6 +162,12 @@ test("run creation is idempotent and a reclaimed worker publishes only a complet
   const otherPath = `/workspaces/${other.body.id}/runs`;
   assert.equal((await call(otherPath + "/" + runId + "/findings?group=payouts")).status, 404);
   assert.equal((await call(otherPath, "POST", input, randomUUID())).status, 400);
+  const otherCases = `/workspaces/${other.body.id}/cases`;
+  const foreignCase = otherCases + "/" + queue.body.items[0].id;
+  assert.equal((await call(foreignCase)).status, 404);
+  assert.equal((await call(foreignCase + "/explain", "POST")).status, 404);
+  assert.equal((await call(foreignCase + "/actions", "POST", { action: "comment", text: "Unauthorized" })).status, 404);
+  assert.doesNotMatch((await call(otherCases + "/export")).body, /BAT-200/);
   cookie = ownerCookie;
   assert.equal((await call(runPath)).body.status, "completed");
 });

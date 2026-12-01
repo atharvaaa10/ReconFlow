@@ -31,25 +31,26 @@ Verification details and test commands are in [Sessions and learning](SESSIONS-L
 
 ## Phase 3 · Review workspace and AI
 
-- [ ] P3-01 Build the exception queue, evidence detail, assignments, comments, and resolution history. **R07**
-- [ ] P3-02 Add run summaries, filters, and CSV export. **R09**
-- [ ] P3-03 Add on-demand AI explanations, evidence validation, and a deterministic fallback display. **R08**
-- [ ] P3-04 Evaluate explanations on synthetic exceptions, including conflicting evidence and model unavailability. **R08, R10**
+- [x] P3-01 Build the exception queue, evidence detail, assignments, comments, and resolution history. **R07**
+- [x] P3-02 Add run summaries, filters, and CSV export. **R09**
+- [x] P3-03 Add on-demand AI explanations, evidence validation, and a deterministic fallback display. **R08**
+- [x] P3-04 Evaluate explanations on synthetic exceptions, including conflicting evidence and model unavailability. **R08, R10**
 
-**Exit:** A reviewer can go from upload through documented resolution. An explanation links to evidence and a provider failure leaves the case usable.
+**Passed locally.** Tested import through resolution and reopening in Chrome, with filtered CSV and source evidence. Automated checks cover valid model output through a test provider, conflicting evidence, invalid citations, and model unavailability. A live Ollama model still needs a manual check when installed.
 
-## Phase 4 · Deployment and demo
+## Phase 4 · Local packaging and demo
 
-- [ ] P4-01 Deploy the web app, API, and worker with private input storage and managed MongoDB. Configure logs, alarms, verified pilot account enrollment, and a test recovery procedure.
-- [ ] P4-02 Document setup, generate demo fixtures, and verify the deployed browser workflow, workspace isolation, exports, and job retries. **R01–R10**
-- [ ] P4-03 Record labeled fixture accuracy, a synthetic throughput baseline, and a short demo. If a pilot is available, observe a second reporting cycle. **R10, R12**
+- [x] P4-01 Package the app and worker, verify local MongoDB and HTTPS, and document enrollment, logs, and recovery.
+- [x] P4-02 Document local setup and verify the synthetic browser workflow, workspace isolation, exports, and job retries. **R01–R10**
+- [x] P4-03 Record labeled fixture accuracy, a synthetic throughput baseline, and a short demo walkthrough. **R10**
+- [ ] Observe a second reporting cycle when a pilot is available. **R12**
 
-**Exit:** The portfolio demo runs from synthetic files and has documented measurements and reproduction steps.
+**Passed for the local release.** The production container, local HTTPS proxy, enrollment, browser workflow, and recovery passed verification. Setup is documented in [Run locally](ARCHITECTURE.md#run-locally).
 
 ## Phase 5 · Expansion
 
 - [ ] P5-01 Add inventory import and comparison for one warehouse and reporting window, then test missing movement evidence. **R11**
-- [ ] P5-02 Add one read-only scheduled import based on the export source a pilot can provide. Track freshness and failed syncs. **R12**
+- [ ] P5-02 Add a read-only scheduled import from a local drop folder using synthetic CSVs. Track freshness and failed syncs. **R12**
 
 **Exit:** The third workflow reuses the same review and evidence screens, and a recurring import can be inspected and retried.
 

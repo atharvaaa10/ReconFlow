@@ -1,6 +1,6 @@
 # Operations Reconciliation Platform
 
-**Status** · Phase 2 complete. The local app imports files, runs payout and refund reconciliation, and keeps run history. See [local startup](ARCHITECTURE.md#run-locally).
+**Status** · Phase 4 complete for the local portfolio release. The app imports records, runs reconciliation, and supports exception review, CSV export, and optional local AI assistance. See [local startup](ARCHITECTURE.md#run-locally).
 
 ## Product
 
@@ -25,17 +25,21 @@ The first user is an analyst or owner at a small online seller who currently rec
 
 The [Phase 0 fixtures](fixtures/phase-0/expected-results.json) define expected outputs for the first browser demo. The sample exports are synthetic and the demo uses INR.
 
-## Delivered through Phase 2
+## Delivered through Phase 3
 
 - **Phase 0.** Defined the three synthetic input formats and a machine-readable set of expected outcomes.
 - **Phase 1 · R01–R03.** Implemented local accounts, workspace membership, CSV sample downloads and uploads, saved column mappings, and validation by source line. A file must pass validation before it can be used in a run.
 - **Phase 2 · R04–R06 and synthetic verification for R10.** Implemented payout, refund, and combined runs with progress, retry, and persistent history. Findings show expected and observed amounts, the signed difference when both are known, and file-and-line references.
-- **Phase 3 · R07–R09.** The planned first-release work includes case assignment and resolution, reporting and CSV export, and AI explanations. The current Runs page provides finding counts and evidence references.
+- **Phase 3 · R07–R09.** Reviewers filter exceptions, inspect normalized source rows, assign cases, comment, resolve with a note, and reopen cases. Run results link to filtered exception reports with CSV export. Explanation requests use validated evidence and a rules-based fallback when the local model is unavailable.
+
+## Phase 4 release status
+
+The portfolio release runs locally with Node.js and MongoDB. The synthetic demo, production container, HTTPS proxy, and enrollment were verified on a local test stack. The release uses local tooling and GitHub for source distribution. Ollama is optional and explanations have a rules-based fallback. See [deployment and demo](ARCHITECTURE.md#deploy-a-synthetic-demo).
 
 ## Expansion requirements
 
 - **R11 · Inventory reconciliation.** Compare expected stock movement against an inventory snapshot by SKU and location for one period. Account for opening quantity, receipts, fulfilled units, returns received, and recorded adjustments. Flag missing inputs separately from confirmed quantity differences.
-- **R12 · Recurring use.** Pilot a repeatable workflow with saved mappings and run history. Add one scheduled, read-only source import after the CSV workflow is stable and an integration can be tested.
+- **R12 · Recurring use.** Pilot a repeatable workflow with saved mappings and run history. Add one scheduled, read-only import from a local drop folder using synthetic CSVs. A live pilot is optional.
 
 ## Release boundaries
 

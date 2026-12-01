@@ -4,7 +4,7 @@ import { findingGroups, findingLabels, workflowLabels } from "../shared/runs.ts"
 import type { FindingGroup, FindingPage, FindingStatus, RunDetail, RunSummary } from "../shared/runs.ts";
 import { api, message } from "./api.ts";
 
-const statusLabels: Record<FindingStatus, string> = {
+export const statusLabels: Record<FindingStatus, string> = {
   matched: "Matched", amount_mismatch: "Amount mismatch", pending: "Pending deposit",
   missing_deposit: "Overdue deposit", unmatched_deposit: "Unmatched deposit",
   missing_refund: "Missing refund", extra_refund: "Extra refund", candidate: "Candidate match",
@@ -15,6 +15,10 @@ const statusLabels: Record<FindingStatus, string> = {
 
 export function RunBadge({ status }: { status: RunSummary["status"] }) {
   return <span className={`status ${status === "completed" ? "finalized" : ""}`}>{status[0].toUpperCase() + status.slice(1)}</span>;
+}
+
+export function FindingBadge({ status }: { status: FindingStatus }) {
+  return <span className={`status ${status === "matched" ? "finalized" : ""}`}>{statusLabels[status]}</span>;
 }
 
 export function PageButtons({ page, pages, change }: { page: number; pages: number; change: (page: number) => void }) {
@@ -67,7 +71,7 @@ function Findings({ base, run }: { base: string; run: RunDetail }) {
             <ul>{item.evidence.slice(0, 30).map((row, i) => <li key={i}>{filenames[row.source]} · line {row.line}</li>)}</ul>
             {item.evidence.length > 30 && <p className="muted">Showing 30 of {item.evidence.length} source references.</p>}
           </details></td>
-          <td><span className={`status ${item.status === "matched" ? "finalized" : ""}`}>{statusLabels[item.status]}</span></td>
+          <td><FindingBadge status={item.status} /></td>
           <td>{money(item.expectedMinor)}</td><td>{money(item.observedMinor)}</td><td>{money(item.differenceMinor)}</td>
         </tr>)}</tbody>
       </table></div> : <p className="muted">No findings in this group.</p>}
@@ -76,7 +80,9 @@ function Findings({ base, run }: { base: string; run: RunDetail }) {
   </div>;
 }
 
-export function RunResults({ base, run, retry, disabled }: { base: string; run: RunDetail; retry: () => void; disabled: boolean }) {
+export function RunResults({ base, run, retry, disabled, review }: {
+  base: string; run: RunDetail; retry: () => void; disabled: boolean; review: (runId: string) => void;
+}) {
   const active = run.status === "queued" || run.status === "running";
   return <section className="card run-results">
     <div className="card-head"><div><p className="eyebrow">{workflowLabels[run.workflow]}</p><h2>Run details</h2></div><RunBadge status={run.status} /></div>
@@ -88,6 +94,9 @@ export function RunResults({ base, run, retry, disabled }: { base: string; run: 
     </details>
     {active && <div aria-live="polite" className="run-progress"><label>Processing progress<progress max={100} value={run.progress} /></label><span>{run.progress}% · Attempt {run.attempts}</span></div>}
     {run.status === "failed" && <><p className="error">{run.error ?? "The run could not finish."}</p><button className="secondary retry-button" type="button" disabled={disabled} onClick={retry}>Retry run</button></>}
-    {run.status === "completed" && <Findings key={run.id} base={base} run={run} />}
+    {run.status === "completed" && <>
+      <button type="button" className="secondary retry-button" onClick={() => review(run.id)}>Review run exceptions</button>
+      <Findings key={run.id} base={base} run={run} />
+    </>}
   </section>;
 }

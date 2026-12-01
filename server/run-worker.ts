@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RunSnapshot, Workflow } from "../shared/runs.ts";
 import { sha256 } from "./auth.ts";
+import { projectNextCompletedRun } from "./case-projection.ts";
 import { Upload } from "./models.ts";
 import { algorithmVersion, reconcile } from "./reconcile.ts";
 import type { Row } from "./reconcile.ts";
@@ -85,7 +86,10 @@ export function startWorker() {
   let timer: ReturnType<typeof setTimeout>;
   let active: Promise<void> | undefined;
   async function tick() {
-    try { await processNextRun(); }
+    try {
+      await processNextRun();
+      await projectNextCompletedRun();
+    }
     catch (error) { console.error("Reconciliation queue unavailable", { error: error instanceof Error ? error.name : "UnknownError" }); }
     if (!stopped) timer = setTimeout(poll, 1000);
   }

@@ -1,0 +1,17 @@
+services:
+  app:
+    logging: !override
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION in deploy/.env}
+        awslogs-group: ${RECONFLOW_LOG_GROUP:?Set RECONFLOW_LOG_GROUP in deploy/.env}
+        awslogs-stream: app
+        mode: non-blocking
+  proxy:
+    logging: !override
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION in deploy/.env}
+        awslogs-group: ${RECONFLOW_LOG_GROUP:?Set RECONFLOW_LOG_GROUP in deploy/.env}
+        awslogs-stream: proxy
+        mode: non-blocking

@@ -94,6 +94,26 @@ legend { padding-inline: .3rem; color: #435675; font-weight: 650; font-size: .87
 .run-progress { margin-top: 1rem; }
 .run-progress progress { display: block; width: 100%; margin: .3rem 0; accent-color: var(--blue); }
 .retry-button { margin-top: .7rem; }
+.case-filters, .case-totals, .review-controls { margin-top: 1rem; }
+.case-totals { padding: .85rem; border-radius: .65rem; background: #eff4ff; }
+.case-totals ul, .case-explanation ul { margin: .5rem 0 0; padding-left: 1.4rem; }
+.case-tags { margin: .45rem 0 .65rem; }
+.case-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.case-amounts > div { background: #f0f4fa; border-radius: .5rem; padding: .65rem; min-width: 0; }
+.case-amounts dt, .evidence-fields dt { color: var(--muted); font-size: .875rem; }
+.case-amounts dd, .evidence-fields dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.case-detail textarea { font: inherit; display: block; width: 100%; min-height: 4rem; padding: .5rem; margin: .35rem 0 .65rem; border: 1px solid #abb9ca; border-radius: .5rem; resize: vertical; }
+.review-controls > label { margin-top: 1rem; }
+.case-section { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1rem; }
+.case-section details { margin: .6rem 0; background: #f0f4fa; padding: .6rem; border-radius: .5rem; }
+.case-section summary { cursor: pointer; overflow-wrap: anywhere; }
+.case-explanation { background: #eff4ff; padding: .85rem; border-radius: .55rem; margin-top: .6rem; }
+.case-explanation > p { margin-bottom: .5rem; }
+.case-citation { display: inline-block; margin: .4rem .8rem 0 0; color: var(--blue); }
+.evidence-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: .6rem; }
+.activity-list { padding-left: 1.4rem; }
+.activity-list li { margin-bottom: .65rem; overflow-wrap: anywhere; }
+.activity-list small { color: var(--muted); }
 @media (max-width: 740px) {
   .app-layout, .auth-layout { grid-template-columns: minmax(0, 1fr); }
   .sidebar { gap: .65rem; padding: 1rem; }

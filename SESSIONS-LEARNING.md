@@ -2,7 +2,29 @@
 
 ## Current handoff
 
-Phase 2 is verified. Awaiting user confirmation to start **P3-01** in [Tasks and backlog](TASKS-BACKLOG.md).
+Phase 4 is complete under the free local release scope. Phase 5 begins with **P5-01** after user confirmation in [Tasks and backlog](TASKS-BACKLOG.md).
+
+## Session 08 · Local release scope · 1 December 2026
+
+- Closed Phase 4 against the existing local HTTPS and test evidence. The portfolio release runs locally and uses GitHub to share source and docs.
+- Defined the next scheduled import as a free local workflow using synthetic CSVs.
+
+## Session 07 · Deployment and demo · 30 November 2026
+
+- Prepared the production image, Caddy Compose deployment, CloudWatch log override, one-time account enrollment, and the deployment and recovery walkthrough.
+- The labeled fixture checks agree on eight payout outcomes, six refund outcomes, one duplicate, and eight matched capture comparisons. These checks use synthetic data.
+- Synthetic engine baseline on Node.js 24.13.0 and an Intel Core i5-13420H: 16,800 normalized rows and 9,200 findings in a median of 29.1 ms across five warm runs. This measures the engine in memory. CSV parsing, queue work, database writes, and HTTP are outside the measurement. Reproduce with `node scripts/benchmark.ts 400`.
+- Chrome verified enrollment, secure cookies, imports, review, CSV export, and case history after restarting the app container over the local HTTPS proxy.
+- All 11 automated tests passed with MongoDB enabled. The CloudWatch Compose override passed local validation. The production dependency audit reported zero known vulnerabilities after updating the CSV parser.
+- The AWS CLI reported missing credentials. The public address, managed Atlas database, and live CloudWatch alarm verification remain open.
+
+## Session 06 · Exception review and explanations · 30 November 2026
+
+- Completed **P3-01** through **P3-04**. Added the exception queue and evidence panes, assignments and activity history, filtered reporting and CSV export, and local model assistance with a rules-based fallback.
+- The production build and all ten automated tests passed with MongoDB. Verified case projection for completed runs and retries, run-scoped totals, evidence access, case actions, export isolation, and explanation contracts on synthetic data. Browser verification covered the review workflow from import through resolution and reopening.
+- A case needs separate status and history from its immutable run finding. When different categories refer to the same event, keep their financial totals separate. Bind model citations to actual evidence and compute displayed amounts in the application.
+- A live local model was unavailable. Tested the explanation logic with a simulated response and verified the fallback in the browser.
+- Next after approval is deployment preparation, starting with **P4-01**.
 
 ## Session 05 · Documentation audit · 29 November 2026
 

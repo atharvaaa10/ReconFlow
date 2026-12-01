@@ -23,10 +23,12 @@ const runSchema = new Schema({
   completedAt: Date,
   resultSummary: Schema.Types.Mixed,
   error: String,
+  casesProjected: Boolean,
 }, { timestamps: true });
 runSchema.index({ workspaceId: 1, requestKey: 1 }, { unique: true });
 runSchema.index({ workspaceId: 1, createdAt: -1, _id: -1 });
 runSchema.index({ status: 1, leaseUntil: 1, createdAt: 1 });
+runSchema.index({ status: 1, casesProjected: 1, completedAt: 1 });
 
 const findingSchema = new Schema({
   runId: { type: objectId, required: true },
