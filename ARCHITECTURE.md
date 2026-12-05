@@ -11,6 +11,8 @@
 
 ## Run locally
 
+For the shortest path from setup to a worked example, use the [README quickstart and guided demo](README.md).
+
 From the project directory, use Node.js 24 and a local MongoDB instance. Run the following in PowerShell.
 
 ```powershell

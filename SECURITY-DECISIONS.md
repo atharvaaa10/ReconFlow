@@ -74,6 +74,8 @@ Phase 4 upgraded `csv-parse` to the patched 7.x release. The production dependen
 
 ## Open decisions
 
+The [portfolio walkthrough](README.md#guided-demo) uses the bundled synthetic downloads and a local user account.
+
 - Verify external export headers, source cutoff semantics, and settlement identifiers before adding a live data connector. The Phase 0 contract is for synthetic imports.
 - Choose the local demo model when available. Review retention and access settings before considering any hosted provider.
 - Confirm the hosting account, domain, Atlas access, alert destination, and delivery process for enrollment codes before external release. Local development still allows ordinary sign-up.

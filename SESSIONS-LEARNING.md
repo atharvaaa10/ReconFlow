@@ -2,7 +2,12 @@
 
 ## Current handoff
 
-Phase 5 is complete for the free local release in [Tasks and backlog](TASKS-BACKLOG.md).
+Phase 6 is complete for the free local release in [Tasks and backlog](TASKS-BACKLOG.md). The [README](README.md) is the starting point for trying the project.
+
+## Session 10 · Portfolio walkthrough · 5 December 2026
+
+- Added the README with local setup, a guided walkthrough, and links to test and architecture notes.
+- Verified `npm ci`, `npm run dev`, `npm run build`, and all 13 automated tests using local MongoDB. Chrome verified the walkthrough from sample downloads through CSV export and inventory results.
 
 ## Session 09 · Inventory and scheduled imports · 1 December 2026
 

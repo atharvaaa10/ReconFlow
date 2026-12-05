@@ -54,4 +54,11 @@ Verification details and test commands are in [Sessions and learning](SESSIONS-L
 
 **Passed locally.** The inventory fixture distinguishes matched, mismatched, and insufficient evidence outcomes. The scheduled import test checks periodic polling, validation failure, correction, deduplication, workspace access, and the inventory run through CSV export. All 13 tests passed with MongoDB and Chrome verified the browser flow.
 
+## Phase 6 · Portfolio walkthrough
+
+- [x] P6-01 Publish a GitHub README with free local setup, features, test commands, and project links.
+- [x] P6-02 Verify the guided walkthrough from a fresh local database with the sample downloads.
+
+**Passed locally.** Chrome verified the README path from signup through four sample imports, payout and refund results, case resolution and CSV export, and warehouse inventory. The build and all 13 automated tests passed.
+
 When changing scope, update [Plan and PRD](PLAN-PRD.md). Record tradeoffs in [Security and decisions](SECURITY-DECISIONS.md) and summarize verified work in [Sessions and learning](SESSIONS-LEARNING.md).

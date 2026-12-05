@@ -36,6 +36,10 @@ The [Phase 0 fixtures](fixtures/phase-0/expected-results.json) define expected o
 
 The portfolio release runs locally with Node.js and MongoDB. The synthetic demo, production container, HTTPS proxy, and enrollment were verified on a local test stack. The release uses local tooling and GitHub for source distribution. Ollama is optional and explanations have a rules-based fallback. See [deployment and demo](ARCHITECTURE.md#deploy-a-synthetic-demo).
 
+## Portfolio handoff
+
+The [GitHub README](README.md) gives a reviewer the local setup and a guided walkthrough using synthetic payout, refund, and inventory data.
+
 ## Expansion requirements
 
 - **R11 · Inventory reconciliation.** Compare expected closing stock against a closing count by SKU for one warehouse and period. Account for opening quantity, receipts, fulfilled units, returns received, and recorded adjustments. Flag missing inputs separately from confirmed quantity differences.
